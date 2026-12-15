@@ -1,0 +1,7 @@
+apps/mobile-web/src-tauri
+apps/mobile-web/installers
+apps/mobile-web/dist
+apps/mobile-web/.expo
+apps/mobile-web/node_modules
+apps/mobile-web/.env
+apps/mobile-web/.env.*

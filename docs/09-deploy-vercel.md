@@ -10,7 +10,7 @@ This guide uses Vercel. The configuration is already in the repo: `apps/mobile-w
 
 ## Steps (about 5 minutes)
 1. In Vercel click **Add New → Project**, then **Import** the `fitforge` repository.
-2. **Root Directory:** click *Edit* and choose `apps/mobile-web`. This is the one setting that matters most.
+2. **Root Directory:** click *Edit* and choose `apps/mobile-web`. This is the one setting that matters most — without it Vercel builds from the repo root, where there is no `package.json`, and the build fails with a "package.json does not exist" error. (A repo-root `vercel.json` now delegates to `apps/mobile-web` as a fallback, but set the Root Directory anyway so the `apps/mobile-web/vercel.json` above is the one used.)
 3. **Framework Preset:** leave it as *Other*. The build and output settings come from `vercel.json`, so do not override them:
    - Build command: `npx expo export --platform web`
    - Output directory: `dist`
