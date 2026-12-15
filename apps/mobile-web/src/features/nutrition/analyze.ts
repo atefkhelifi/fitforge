@@ -1,18 +1,16 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { analysisSchema, MealAnalysis } from '@/lib/meal';
-import { buildGeminiBody, GEMINI_MODELS, geminiErrorMessage, parseGeminiResponse, shouldFallBack } from '@/lib/meal-ai';
+import { buildGeminiBody, GEMINI_MODELS, geminiErrorMessage, getSharedGeminiKey, parseGeminiResponse, shouldFallBack } from '@/lib/meal-ai';
 import { supabase } from '@/lib/supabase';
-
-import { useGeminiKey } from './gemini-key';
 
 type Input = { imageBase64?: string; note?: string };
 
-/** Shown when the app has no account system at all (no Supabase configured). */
+/** Shown when the app has no account system at all (no Supabase configured) and no shared key is set in .env. */
 export const NO_AI_MESSAGE =
-  'To analyse meals, add a free Gemini key in Profile > AI meal scan, or connect Supabase (docs/07-setup.md).';
+  'To analyse meals, set EXPO_PUBLIC_GEMINI_API_KEY in .env, or connect Supabase (docs/07-setup.md).';
 
-/** Shown when accounts exist but the visitor is signed out and has no key of their own. */
+/** Shown when accounts exist but the visitor is signed out, has no session route, and no shared key is set in .env. */
 export const SIGN_IN_MESSAGE = 'Sign in (free) to analyse meals. Go to Profile > Account.';
 
 /** Shrinks a photo to ~1024 px JPEG so the upload is small and the analysis fast. */
@@ -80,8 +78,8 @@ async function callGemini(apiKey: string, model: string, input: Input): Promise<
   }
 }
 
-/** Calls Google directly with the user's own key (no account needed), falling back to a lighter model when busy. */
-async function analyzeWithOwnKey(apiKey: string, input: Input): Promise<MealAnalysis> {
+/** Calls Google directly with the app owner's shared key from .env (no account needed), falling back to a lighter model when busy. */
+async function analyzeWithSharedKey(apiKey: string, input: Input): Promise<MealAnalysis> {
   let last: Extract<Attempt, { ok: false }> = { ok: false, status: 0, body: null };
   for (const model of GEMINI_MODELS) {
     const attempt = await callGemini(apiKey, model, input);
@@ -99,7 +97,7 @@ async function analyzeWithOwnKey(apiKey: string, input: Input): Promise<MealAnal
 }
 
 export async function analyzeMeal(input: Input): Promise<MealAnalysis> {
-  const ownKey = useGeminiKey.getState().apiKey;
+  const sharedKey = getSharedGeminiKey();
 
   if (supabase) {
     const { data: auth } = await supabase.auth.getSession();
@@ -107,12 +105,12 @@ export async function analyzeMeal(input: Input): Promise<MealAnalysis> {
       try {
         return await analyzeViaServer(supabase, input);
       } catch (e) {
-        // If the server route is not available but the user has their own key, use that instead.
-        if (!ownKey) throw e;
+        // If the server route is not available but a shared .env key is set, use that instead.
+        if (!sharedKey) throw e;
       }
     }
   }
 
-  if (ownKey) return analyzeWithOwnKey(ownKey, input);
+  if (sharedKey) return analyzeWithSharedKey(sharedKey, input);
   throw new Error(supabase ? SIGN_IN_MESSAGE : NO_AI_MESSAGE);
 }

@@ -7,8 +7,8 @@ import { Card, Label, PrimaryButton } from '@/components/ui';
 import { useAuth } from '@/features/auth/auth-provider';
 import { PrivacyCard } from '@/features/privacy/privacy-card';
 import { useUnitsStore } from '@/features/units/store';
+import { hasSharedGeminiKey } from '@/lib/meal-ai';
 import { formatHeight, formatWeight, Units } from '@/lib/units';
-import { maskKey, useGeminiKey } from '@/features/nutrition/gemini-key';
 import { useProfile, useTargets } from '@/features/profile/store';
 import { syncAll, useSyncStatus } from '@/features/sync/sync';
 import { radius } from '@/theme/tokens';
@@ -24,10 +24,6 @@ export default function ProfileScreen() {
   const units = useUnitsStore((s) => s.units);
   const setUnits = useUnitsStore((s) => s.setUnits);
   const themeMode = useThemeMode((s) => s.mode);
-  const geminiKey = useGeminiKey((s) => s.apiKey);
-  const setGeminiKey = useGeminiKey((s) => s.setKey);
-  const clearGeminiKey = useGeminiKey((s) => s.clearKey);
-  const [keyDraft, setKeyDraft] = useState('');
   const setThemeMode = useThemeMode((s) => s.setMode);
   const { configured, loading, session, signIn, signUp, signOut } = useAuth();
   const [email, setEmail] = useState('');
@@ -98,42 +94,11 @@ export default function ProfileScreen() {
 
       <Card style={{ gap: 10 }}>
         <Label>AI MEAL SCAN</Label>
-        {geminiKey ? (
-          <>
-            <Text style={styles.note}>Gemini key saved ({maskKey(geminiKey)}). Meal scans use it when you are not signed in.</Text>
-            <Pressable accessibilityRole="button" onPress={clearGeminiKey} style={styles.secondary}>
-              <Text style={styles.secondaryText}>Remove key</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={styles.note}>
-              Paste a free Gemini API key from aistudio.google.com to scan meals without an account. It is stored only on this device and sent only to Google.
-            </Text>
-            <TextInput
-              accessibilityLabel="Gemini API key"
-              value={keyDraft}
-              onChangeText={setKeyDraft}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="Gemini API key"
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
-            <PrimaryButton
-              title="Save key"
-              onPress={
-                keyDraft.trim().length >= 20
-                  ? () => {
-                      setGeminiKey(keyDraft);
-                      setKeyDraft('');
-                    }
-                  : undefined
-              }
-            />
-          </>
-        )}
+        <Text style={styles.note}>
+          {hasSharedGeminiKey() || session
+            ? 'Meal scans use the Gemini key configured by the app owner. No key needed.'
+            : 'Sign in to analyse meals. No Gemini key needed.'}
+        </Text>
       </Card>
 
       <PrivacyCard />

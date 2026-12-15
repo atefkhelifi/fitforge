@@ -1,15 +1,11 @@
 /* eslint-disable import/first -- vi.mock calls must run before the imports they replace */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@react-native-async-storage/async-storage', () => ({
-  default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
-}));
 vi.mock('expo-image-manipulator', () => ({ ImageManipulator: {}, SaveFormat: { JPEG: 'jpeg' } }));
 // No Supabase configured: this is the situation behind "Meal analysis needs Supabase".
 vi.mock('@/lib/supabase', () => ({ supabase: null }));
 
 import { analyzeMeal, NO_AI_MESSAGE, SIGN_IN_MESSAGE } from '../analyze';
-import { useGeminiKey } from '../gemini-key';
 
 const good = {
   candidates: [
@@ -34,17 +30,26 @@ const good = {
 const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(() => {
-  useGeminiKey.setState({ apiKey: '' });
+  vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', '');
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('analyzeMeal without Supabase', () => {
-  it('asks for a key instead of saying Supabase is required', async () => {
+  it('asks for a shared key instead of saying Supabase is required', async () => {
     await expect(analyzeMeal({ note: '2 eggs' })).rejects.toThrow(NO_AI_MESSAGE);
-    expect(NO_AI_MESSAGE).toContain('Gemini key');
+    expect(NO_AI_MESSAGE).toContain('EXPO_PUBLIC_GEMINI_API_KEY');
     expect(NO_AI_MESSAGE).not.toMatch(/^Meal analysis needs Supabase/);
+  });
+
+  it('treats the .env.example placeholder as no key', async () => {
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'your-gemini-api-key');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(analyzeMeal({ note: '2 eggs' })).rejects.toThrow(NO_AI_MESSAGE);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the two messages distinct and never mentions a real key', () => {
@@ -53,8 +58,8 @@ describe('analyzeMeal without Supabase', () => {
     expect(`${SIGN_IN_MESSAGE}${NO_AI_MESSAGE}`).not.toMatch(/AQ\.|AIza/);
   });
 
-  it('analyses with the user\'s own key, calling Google directly', async () => {
-    useGeminiKey.setState({ apiKey: 'AIza-test-key-0000000000000000000' });
+  it('analyses with the shared .env key, calling Google directly', async () => {
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'AIza-test-key-0000000000000000000');
     const fetchMock = vi.fn().mockResolvedValue(respond(200, good));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -71,25 +76,25 @@ describe('analyzeMeal without Supabase', () => {
   });
 
   it('explains a rejected key', async () => {
-    useGeminiKey.setState({ apiKey: 'AIza-bad-key-00000000000000000000' });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'AIza-bad-key-00000000000000000000');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(400, { error: { status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } })));
     await expect(analyzeMeal({ note: 'x' })).rejects.toThrow('rejected that API key');
   });
 
   it('explains the free quota limit', async () => {
-    useGeminiKey.setState({ apiKey: 'AIza-test-key-0000000000000000000' });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'AIza-test-key-0000000000000000000');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(429, { error: { status: 'RESOURCE_EXHAUSTED' } })));
     await expect(analyzeMeal({ note: 'x' })).rejects.toThrow('quota');
   });
 
   it('reports a network failure clearly', async () => {
-    useGeminiKey.setState({ apiKey: 'AIza-test-key-0000000000000000000' });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'AIza-test-key-0000000000000000000');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     await expect(analyzeMeal({ note: 'x' })).rejects.toThrow('Could not reach Google');
   });
 
   it('turns a non-food answer into is_food=false', async () => {
-    useGeminiKey.setState({ apiKey: 'AIza-test-key-0000000000000000000' });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', 'AIza-test-key-0000000000000000000');
     const notFood = { candidates: [{ content: { parts: [{ text: JSON.stringify({ is_food: false, dish_name: '', items: [], overall_confidence: 0.9, assumptions: [] }) }] } }] };
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(200, notFood)));
     const result = await analyzeMeal({ imageBase64: 'AAAA' });
@@ -102,7 +107,7 @@ describe('when the AI is busy or slow', () => {
   const modelOf = (call: unknown[]) => (String(call[0]).match(/models\/([^:]+):/) ?? [])[1];
 
   it('falls back to the lighter model when the first is overloaded (503)', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const fetchMock = vi.fn().mockResolvedValueOnce(respond(503, { error: { status: 'UNAVAILABLE' } })).mockResolvedValueOnce(respond(200, good));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -115,7 +120,7 @@ describe('when the AI is busy or slow', () => {
   });
 
   it('also falls back on a quota error (limits are per model)', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const fetchMock = vi.fn().mockResolvedValueOnce(respond(429, {})).mockResolvedValueOnce(respond(200, good));
     vi.stubGlobal('fetch', fetchMock);
     await expect(analyzeMeal({ note: 'x' })).resolves.toMatchObject({ is_food: true });
@@ -123,7 +128,7 @@ describe('when the AI is busy or slow', () => {
   });
 
   it('says the service is busy when both models are overloaded', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const fetchMock = vi.fn().mockResolvedValue(respond(503, { error: { status: 'UNAVAILABLE' } }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(analyzeMeal({ note: 'x' })).rejects.toThrow('busy right now');
@@ -131,7 +136,7 @@ describe('when the AI is busy or slow', () => {
   });
 
   it('falls back when a request times out', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
     const fetchMock = vi.fn().mockRejectedValueOnce(abort).mockResolvedValueOnce(respond(200, good));
     vi.stubGlobal('fetch', fetchMock);
@@ -139,7 +144,7 @@ describe('when the AI is busy or slow', () => {
   });
 
   it('does not retry on a rejected key (another model would not help)', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const fetchMock = vi.fn().mockResolvedValue(respond(400, { error: { details: [{ reason: 'API_KEY_INVALID' }] } }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(analyzeMeal({ note: 'x' })).rejects.toThrow('rejected that API key');
@@ -147,7 +152,7 @@ describe('when the AI is busy or slow', () => {
   });
 
   it('gives each request a time limit', async () => {
-    useGeminiKey.setState({ apiKey: key });
+    vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', key);
     const fetchMock = vi.fn().mockResolvedValue(respond(200, good));
     vi.stubGlobal('fetch', fetchMock);
     await analyzeMeal({ note: 'x' });

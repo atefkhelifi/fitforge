@@ -1,6 +1,6 @@
 # 07 — Connect Supabase and Gemini (accounts, sync, meal scan, photos)
 
-**Just want the meal scan?** You do not need Supabase for it. Get a free Gemini key (step 5), then in the app open **Profile > AI meal scan**, paste the key and save. Scans then go straight from your device to Google; the key is stored only on your device. Supabase is only needed for accounts, sync across devices, photos and the shared server route.
+**Just want the meal scan?** You do not need Supabase for it. Get a free Gemini key (step 5), put it in `EXPO_PUBLIC_GEMINI_API_KEY` in `apps/mobile-web/.env`, and restart the dev server. Every user then shares that one key — scans go straight from the device to Google and nobody pastes a key in the app. Supabase is only needed for accounts, sync across devices, photos and the shared server route (which keeps the key off the device; see the warning in step 5).
 
 The app works offline without any of this. Do this once to get sign-in, sync across devices, the AI meal scan and progress photos.
 Total time: about 15 minutes. Everything below is free tier.
@@ -36,7 +36,10 @@ While developing, turn **Confirm email** **off**, otherwise every test account n
 
 ## 5. Get a free Gemini key (meal scan)
 1. Go to https://aistudio.google.com, sign in and click **Get API key**. No card needed.
-2. Keep the key private. It is only ever stored as a Supabase secret, never in the app, in `.env` or in a chat. If a key was ever pasted somewhere public, create a new one and delete the old one.
+2. Keep the key private. There are two places it can live, with different trade-offs:
+   - **Shared `.env` key (simplest, works without an account):** set `EXPO_PUBLIC_GEMINI_API_KEY` in `apps/mobile-web/.env` (see `.env.example`) and restart/redeploy. Signed-out users call Google directly with this one key. **Warning:** `EXPO_PUBLIC_` values are baked into the app bundle, so anyone can extract this key from the downloaded app and spend your quota. Use only a free key you can afford to lose, restrict it in Google Cloud Console to the Generative Language API, and rotate it if usage spikes.
+   - **Server secret (recommended for a public launch):** the `GEMINI_API_KEY` Supabase secret in step 6. The key never reaches the device, and signed-in users get a per-user daily limit. Leave the `.env` value empty in this setup.
+   If a key was ever pasted somewhere public, create a new one and delete the old one.
 
 ## 6. Deploy the meal-scan function
 Run these from the **repo root** (where the `supabase` folder is). The Supabase CLI runs through `npx`, no install needed. `YOUR_REF` is the part of your project URL before `.supabase.co`.

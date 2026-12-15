@@ -8,6 +8,19 @@ export const GEMINI_MODEL = 'gemini-2.5-flash';
 /** Tried in order. Free-tier quotas and overload are per model, so the lighter one is a useful backup. */
 export const GEMINI_MODELS = [GEMINI_MODEL, 'gemini-2.5-flash-lite'];
 
+/**
+ * The app owner's Gemini key, shared by every user, from `.env`.
+ * Expo only exposes `EXPO_PUBLIC_` variables to the client bundle, so the key
+ * must use that prefix to be read here (see the warning in `.env.example`).
+ * Read at call time, not module load, so tests can stub it.
+ */
+export function getSharedGeminiKey(): string {
+  const key = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim() ?? '';
+  return key === 'your-gemini-api-key' ? '' : key;
+}
+
+export const hasSharedGeminiKey = () => getSharedGeminiKey() !== '';
+
 /** Overload, rate limits and server errors are worth retrying on another model; key and request errors are not. */
 export const shouldFallBack = (status: number) => status === 429 || status >= 500;
 
@@ -122,6 +135,6 @@ export function geminiErrorMessage(status: number, body: unknown): string {
   const reason = err?.details?.find((d) => d.reason)?.reason;
   if (status === 429) return 'The free AI quota is used up for now. Try again in a minute.';
   if (status === 503 || status === 500 || status === 504) return 'The AI service is busy right now. Try again in a minute.';
-  if (reason === 'API_KEY_INVALID' || status === 401 || status === 403) return 'Google rejected that API key. Check it in Profile > AI meal scan.';
+  if (reason === 'API_KEY_INVALID' || status === 401 || status === 403) return 'Google rejected that API key. Check EXPO_PUBLIC_GEMINI_API_KEY in .env.';
   return 'Analysis failed. Try again.';
 }

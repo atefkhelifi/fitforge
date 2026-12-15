@@ -59,6 +59,6 @@ Rules:
 
 ## Two ways the app reaches the model
 1. **Signed in (Supabase):** the app calls the `analyze-meal` Edge Function. The Gemini key stays on the server and there is a per-user daily limit. Use this for anything you share with other people.
-2. **Own key (no account):** the user pastes their own Gemini key in Profile > AI meal scan. The app then calls Google directly from the device. The key is the user's own, stored in device storage and never in the app bundle. Fine for personal use; do not put *your* key in a build you distribute.
+2. **Shared .env key (no account):** the app owner puts one Gemini key in `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (see `.env.example`). Every user then shares that key: the app calls Google directly from the device with it, so nobody pastes a key in Profile. Because `EXPO_PUBLIC_` values are baked into the bundle, anyone can extract this key and spend the owner's quota — fine for a personal/trusted build with a restricted, disposable key, but for a public launch prefer route 1 (server secret + sign-in, per-user daily limit).
 
 The prompt, schema and number-clamping live in `src/lib/meal-ai.ts` (client) and `supabase/functions/analyze-meal/index.ts` (server). Keep the two copies in step.

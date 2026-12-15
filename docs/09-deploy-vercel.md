@@ -19,7 +19,7 @@ This guide uses Vercel. The configuration is already in the repo: `apps/mobile-w
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 
-   These are **built into the site**, so anyone can read them. That is fine for the URL and the anon key (Row Level Security protects the data). **Never** put a `service_role` / secret key, a Gemini key or any other secret in a variable that starts with `EXPO_PUBLIC_`. After changing a variable you must redeploy for it to take effect.
+   These are **built into the site**, so anyone can read them. That is fine for the URL and the anon key (Row Level Security protects the data). **Never** put a `service_role` / secret key or any other secret in a variable that starts with `EXPO_PUBLIC_`. The one deliberate exception is `EXPO_PUBLIC_GEMINI_API_KEY`, the owner's shared meal-scan key for signed-out users: it is readable by anyone who downloads the bundle, so use only a restricted, disposable free key (see [07-setup.md](07-setup.md) step 5) — or leave it unset and use the server-side Supabase secret with sign-in instead. After changing a variable you must redeploy for it to take effect.
 6. Click **Deploy**. You get an address like `https://fitforge-xxxx.vercel.app`. Every later push to `main` redeploys automatically, and other branches get preview links.
 
 Command-line alternative: in `apps/mobile-web` run `npx vercel` (first time, it asks you to log in and link the project), then `npx vercel --prod`.
@@ -42,12 +42,12 @@ If your Vercel login is not connected to GitHub, or you just want to push a buil
 - Open the address and **reload a deep page** such as `/train/library`. It should show the library, not a 404.
 - Open it on your phone. Over HTTPS the **Take photo** button in the meal scan works (browsers only allow the live camera on secure pages).
 - **If you use Supabase:** in *Authentication → URL Configuration* set **Site URL** to your Vercel address and add it to **Redirect URLs**. Otherwise confirmation emails link back to the wrong place.
-- Paste a Gemini key in *Profile → AI meal scan* to try the meal scan (it is stored only in that browser).
+- To try the meal scan without an account, set `EXPO_PUBLIC_GEMINI_API_KEY` in Vercel's environment variables and redeploy (it is baked into the bundle — see step 5 above), or sign in and use the Supabase server secret.
 
 ## Things to decide before sharing the link widely
 - **Vercel's free plan is for personal, non-commercial use.** For anything commercial use a paid plan, or a host whose free plan allows commercial use (for example Cloudflare Pages).
 - **Each visitor's data stays in their own browser.** There is no shared data unless you connect Supabase, and even then there is no way to move data between browsers except by signing in.
-- **Open sign-ups and your AI quota.** If Supabase sign-ups are open, anyone can create an account and use the shared meal-scan function. Each account is limited to 30 scans a day, but many accounts add up and use your free Gemini quota. Turn on email confirmation and watch usage, or leave the shared function off and let visitors use their own key.
+- **Open sign-ups and your AI quota.** If Supabase sign-ups are open, anyone can create an account and use the shared meal-scan function. Each account is limited to 30 scans a day, but many accounts add up and use your free Gemini quota. Turn on email confirmation and watch usage, or leave the shared function off and rely on the shared `.env` key (which anyone can extract, so watch that quota too).
 - **Privacy policy.** The app handles health-related data, so publish a short policy. Mention that meal photos are sent to Google when scanned.
 - **Exercise photos.** The data is public domain, but the original source of the photographs is undocumented (see [THIRD_PARTY.md](../THIRD_PARTY.md)). Check this before any commercial use.
 - **Not a full offline app.** "Add to Home Screen" gives a shortcut, but there is no service worker, so it needs a connection to start.
