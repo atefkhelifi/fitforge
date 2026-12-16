@@ -250,6 +250,18 @@ export const en = {
   'profile.pleaseWait': 'Please wait…',
   'profile.signIn': 'Sign in',
   'profile.createAccount': 'Create account',
+  'profile.forgotPassword': 'Forgot password?',
+  'profile.resetSent': 'If this email has an account, a reset link is on its way. Check your inbox.',
+  'profile.enterEmail': 'Enter your email first.',
+  'profile.resendEmail': 'Resend confirmation email',
+  'profile.resendSent': 'Confirmation email sent. Check your inbox.',
+  'profile.resetTitle': 'Set a new password',
+  'profile.resetIntro': 'Enter a new password for your account.',
+  'profile.newPassword': 'New password',
+  'profile.savePassword': 'Save password',
+  'profile.passwordTooShort': 'Password must be at least 6 characters.',
+  'profile.passwordUpdated': 'Password updated. You are signed in.',
+  'profile.cancel': 'Cancel',
 
   // Onboarding
   'onboarding.editTitle': 'Edit profile',

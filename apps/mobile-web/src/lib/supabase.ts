@@ -14,7 +14,8 @@ export const supabase =
           storage: Platform.OS === 'web' ? undefined : AsyncStorage,
           autoRefreshToken: true,
           persistSession: true,
-          detectSessionInUrl: false,
+          // On web, read the session sent back in email links (confirmation, password reset).
+          detectSessionInUrl: Platform.OS === 'web',
         },
       })
     : null;

@@ -31,17 +31,57 @@ export default function ProfileScreen() {
   const setLocale = useLocaleStore((s) => s.setLocale);
   const themeMode = useThemeMode((s) => s.mode);
   const setThemeMode = useThemeMode((s) => s.setMode);
-  const { configured, loading, session, signIn, signUp, signOut } = useAuth();
+  const { configured, loading, session, recovering, signIn, signUp, signOut, resetPassword, resendConfirmation, updatePassword, clearRecovery } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (mode: 'in' | 'up') => {
     setBusy(true);
     setMessage(null);
     const error = await (mode === 'in' ? signIn(email.trim(), password) : signUp(email.trim(), password));
-    setMessage(error);
+    setMessage(error ? { text: error, error: true } : null);
+    setBusy(false);
+  };
+
+  const forgotPassword = async () => {
+    const address = email.trim();
+    if (!address) {
+      setMessage({ text: t('profile.enterEmail'), error: true });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const error = await resetPassword(address);
+    setMessage(error ? { text: error, error: true } : { text: t('profile.resetSent'), error: false });
+    setBusy(false);
+  };
+
+  const resend = async () => {
+    const address = email.trim();
+    if (!address) {
+      setMessage({ text: t('profile.enterEmail'), error: true });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const error = await resendConfirmation(address);
+    setMessage(error ? { text: error, error: true } : { text: t('profile.resendSent'), error: false });
+    setBusy(false);
+  };
+
+  const saveNewPassword = async () => {
+    if (newPassword.length < 6) {
+      setMessage({ text: t('profile.passwordTooShort'), error: true });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const error = await updatePassword(newPassword);
+    setNewPassword('');
+    setMessage(error ? { text: error, error: true } : { text: t('profile.passwordUpdated'), error: false });
     setBusy(false);
   };
 
@@ -178,7 +218,32 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      {configured && !loading && session && (
+      {configured && !loading && session && recovering && (
+        <Card style={styles.card}>
+          <Label>{t('profile.resetTitle')}</Label>
+          <Text style={styles.note}>{t('profile.resetIntro')}</Text>
+          <TextInput
+            accessibilityLabel={t('profile.newPassword')}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            placeholder={t('profile.passwordPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+          />
+          {message && <Text style={[styles.message, !message.error && styles.success]}>{message.text}</Text>}
+          <PrimaryButton title={busy ? t('profile.pleaseWait') : t('profile.savePassword')} onPress={busy ? undefined : saveNewPassword} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={busy ? undefined : clearRecovery}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <Text style={styles.secondaryText}>{t('profile.cancel')}</Text>
+          </Pressable>
+        </Card>
+      )}
+
+      {configured && !loading && session && !recovering && (
         <Card style={styles.card}>
           <Label>{t('profile.signedIn')}</Label>
           <View style={styles.accountRow}>
@@ -229,13 +294,25 @@ export default function ProfileScreen() {
             placeholderTextColor={colors.textMuted}
             style={styles.input}
           />
-          {message && <Text style={styles.message}>{message}</Text>}
+          {message && <Text style={[styles.message, !message.error && styles.success]}>{message.text}</Text>}
           <PrimaryButton title={busy ? t('profile.pleaseWait') : t('profile.signIn')} onPress={busy ? undefined : () => submit('in')} />
           <Pressable
             accessibilityRole="button"
             onPress={busy ? undefined : () => submit('up')}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
             <Text style={styles.secondaryText}>{t('profile.createAccount')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={busy ? undefined : forgotPassword}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}>
+            <Text style={styles.linkText}>{t('profile.forgotPassword')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={busy ? undefined : resend}
+            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}>
+            <Text style={styles.linkText}>{t('profile.resendEmail')}</Text>
           </Pressable>
         </Card>
       )}
@@ -278,6 +355,9 @@ const useStyles = createStyles((colors) => StyleSheet.create({
     fontSize: 16,
   },
   message: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  success: { color: colors.accent },
+  linkButton: { minHeight: 36, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  linkText: { color: colors.primary, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   segmented: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.md, padding: 4, gap: 2 },
   segment: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm, paddingVertical: space.sm },
   segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '700', textAlign: 'center', textTransform: 'capitalize' },
