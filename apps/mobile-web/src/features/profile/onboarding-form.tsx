@@ -7,6 +7,8 @@ import { Card, Label, Num, PrimaryButton } from '@/components/ui';
 import { logWeight } from '@/features/body/store';
 import { saveProfileRemote } from '@/features/profile/api';
 import { useProfile } from '@/features/profile/store';
+import { useLocale, useT } from '@/features/i18n/store';
+import { formatNumber, TranslationKey } from '@/lib/i18n';
 import { useUnitsStore } from '@/features/units/store';
 import { Activity, activityOptions, computeTargets, Goal, goalOptions, isValidProfile, limits, Profile, Sex } from '@/lib/targets';
 import {
@@ -23,14 +25,13 @@ import {
 import { radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
-const sexOptions: { value: Sex; label: string }[] = [
-  { value: 'male', label: 'Male' },
-  { value: 'female', label: 'Female' },
-];
+const sexOptions: { value: Sex }[] = [{ value: 'male' }, { value: 'female' }];
 
 const toNumber = (text: string) => parseFloat(text.replace(',', '.'));
 
 export function OnboardingForm() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -86,31 +87,31 @@ export function OnboardingForm() {
 
   return (
     <Screen>
-      <Text style={styles.title}>{saved ? 'Edit profile' : 'Set up your targets'}</Text>
-      <Text style={styles.muted}>We use this to calculate your daily calories and macros. You can change it any time.</Text>
+      <Text style={styles.title}>{saved ? t('onboarding.editTitle') : t('onboarding.setupTitle')}</Text>
+      <Text style={styles.muted}>{t('onboarding.intro')}</Text>
 
       <Card style={{ gap: 14 }}>
-        <Label>ABOUT YOU</Label>
+        <Label>{t('onboarding.aboutYou')}</Label>
         <View style={styles.row}>
-          <Choice label="Metric (kg, cm)" selected={units === 'metric'} onPress={() => switchUnits('metric')} flex />
-          <Choice label="Imperial (lb, ft)" selected={units === 'imperial'} onPress={() => switchUnits('imperial')} flex />
+          <Choice label={t('units.metric')} selected={units === 'metric'} onPress={() => switchUnits('metric')} flex />
+          <Choice label={t('units.imperial')} selected={units === 'imperial'} onPress={() => switchUnits('imperial')} flex />
         </View>
         <View style={styles.row}>
           {sexOptions.map((o) => (
-            <Choice key={o.value} label={o.label} selected={sex === o.value} onPress={() => setSex(o.value)} flex />
+            <Choice key={o.value} label={t(`sex.${o.value}` as TranslationKey)} selected={sex === o.value} onPress={() => setSex(o.value)} flex />
           ))}
         </View>
-        <Field label="Age" unit="years" value={age} onChange={setAge} hint={`${limits.age.min}–${limits.age.max}`} />
+        <Field label={t('onboarding.age')} unit={t('onboarding.yearsUnit')} value={age} onChange={setAge} hint={`${limits.age.min}–${limits.age.max}`} />
         {units === 'imperial' ? (
           <>
-            <Field label="Height" unit="ft" value={feet} onChange={setFeet} hint={`${formatHeight(limits.heightCm.min, units)} – ${formatHeight(limits.heightCm.max, units)}`} />
-            <Field label="Height" unit="in" value={inches} onChange={setInches} hint="0–11" />
+            <Field label={t('onboarding.height')} unit="ft" value={feet} onChange={setFeet} hint={`${formatHeight(limits.heightCm.min, units)} – ${formatHeight(limits.heightCm.max, units)}`} />
+            <Field label={t('onboarding.height')} unit="in" value={inches} onChange={setInches} hint="0–11" />
           </>
         ) : (
-          <Field label="Height" unit="cm" value={height} onChange={setHeight} hint={`${limits.heightCm.min}–${limits.heightCm.max}`} />
+          <Field label={t('onboarding.height')} unit="cm" value={height} onChange={setHeight} hint={`${limits.heightCm.min}–${limits.heightCm.max}`} />
         )}
         <Field
-          label="Weight"
+          label={t('onboarding.weight')}
           unit={weightUnit(units)}
           value={weight}
           onChange={setWeight}
@@ -119,45 +120,46 @@ export function OnboardingForm() {
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <Label>ACTIVITY</Label>
+        <Label>{t('onboarding.activity')}</Label>
         {activityOptions.map((o) => (
-          <Choice key={o.value} label={o.label} hint={o.hint} selected={activity === o.value} onPress={() => setActivity(o.value)} />
+          <Choice key={o.value} label={t(`activity.${o.value}` as TranslationKey)} hint={t(`activity.${o.value}.hint` as TranslationKey)} selected={activity === o.value} onPress={() => setActivity(o.value)} />
         ))}
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <Label>GOAL</Label>
+        <Label>{t('onboarding.goal')}</Label>
         {goalOptions.map((o) => (
-          <Choice key={o.value} label={o.label} hint={o.hint} selected={goal === o.value} onPress={() => setGoal(o.value)} />
+          <Choice key={o.value} label={t(`goal.${o.value}` as TranslationKey)} hint={t(`goal.${o.value}.hint` as TranslationKey)} selected={goal === o.value} onPress={() => setGoal(o.value)} />
         ))}
       </Card>
 
       <Card style={{ gap: 10 }}>
-        <Label>YOUR DAILY TARGETS</Label>
+        <Label>{t('onboarding.yourTargets')}</Label>
         {targets ? (
           <>
             <View style={styles.kcalRow}>
-              <Num style={styles.kcal}>{targets.kcal.toLocaleString('en-US')}</Num>
+              <Num style={styles.kcal}>{formatNumber(locale, targets.kcal)}</Num>
               <Text style={styles.muted}>kcal</Text>
             </View>
             <View style={styles.row}>
-              <Macro label="PROTEIN" value={targets.protein_g} color={colors.protein} />
-              <Macro label="CARBS" value={targets.carbs_g} color={colors.carbs} />
-              <Macro label="FAT" value={targets.fat_g} color={colors.fat} />
+              <Macro label={t('macro.protein')} value={targets.protein_g} color={colors.protein} />
+              <Macro label={t('macro.carbs')} value={targets.carbs_g} color={colors.carbs} />
+              <Macro label={t('macro.fat')} value={targets.fat_g} color={colors.fat} />
             </View>
           </>
         ) : (
-          <Text style={styles.muted}>Fill in your age, height and weight to see your targets.</Text>
+          <Text style={styles.muted}>{t('onboarding.fillToSee')}</Text>
         )}
       </Card>
 
-      <PrimaryButton title={saved ? 'Save changes' : 'Save and continue'} onPress={valid ? save : undefined} />
-      <Text style={styles.disclaimer}>Estimates only, not medical advice. Talk to a professional before big diet changes.</Text>
+      <PrimaryButton title={saved ? t('onboarding.saveChanges') : t('onboarding.saveContinue')} onPress={valid ? save : undefined} />
+      <Text style={styles.disclaimer}>{t('onboarding.disclaimer')}</Text>
     </Screen>
   );
 }
 
 function Field({ label, unit, value, onChange, hint }: { label: string; unit: string; value: string; onChange: (v: string) => void; hint: string }) {
+  const t = useT();
   const styles = useStyles();
   const colors = useColors();
   return (
@@ -167,7 +169,7 @@ function Field({ label, unit, value, onChange, hint }: { label: string; unit: st
         <Text style={styles.muted}>{hint}</Text>
       </View>
       <TextInput
-        accessibilityLabel={`${label} in ${unit}`}
+        accessibilityLabel={t('onboarding.inUnit', { label, unit })}
         value={value}
         onChangeText={onChange}
         keyboardType="decimal-pad"
@@ -219,7 +221,7 @@ const useStyles = createStyles((colors) => StyleSheet.create({
   kcalRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   kcal: { fontSize: 36, fontWeight: '800' },
   macro: { flex: 1, backgroundColor: colors.surface2, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
-  macroLabel: { fontSize: 11, fontWeight: '700' },
+  macroLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   macroValue: { fontSize: 18, fontWeight: '800' },
   disclaimer: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
 }));

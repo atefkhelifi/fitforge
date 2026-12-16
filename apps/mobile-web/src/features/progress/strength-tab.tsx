@@ -5,6 +5,7 @@ import { BarChart, LineChart } from '@/components/charts';
 import { Card, Label, Num } from '@/components/ui';
 import { exerciseInfo } from '@/data/exercise-catalog';
 import { useHistory } from '@/features/history/store';
+import { useT } from '@/features/i18n/store';
 import { useUnits } from '@/features/units/store';
 import { round1, toDisplayWeight, weightUnit } from '@/lib/units';
 import { countPRs, exercisesWithHistory, strengthSeries, weeklyVolume } from '@/lib/stats';
@@ -14,6 +15,7 @@ import { createStyles, useColors } from '@/theme/use-theme';
 const DAY = 24 * 60 * 60 * 1000;
 
 export function StrengthTab() {
+  const t = useT();
   const units = useUnits();
   const styles = useStyles();
   const colors = useColors();
@@ -37,8 +39,8 @@ export function StrengthTab() {
     return (
       <>
           <Card style={{ gap: 8 }}>
-          <Label>NO DATA YET</Label>
-          <Text style={styles.note}>Finish a workout in the Train tab and your strength trend and weekly volume will show up here.</Text>
+          <Label>{t('common.noData')}</Label>
+          <Text style={styles.note}>{t('strength.noDataBody')}</Text>
         </Card>
       </>
     );
@@ -66,39 +68,38 @@ export function StrengthTab() {
       </View>
 
       <Card style={{ gap: 10 }}>
-        <Text style={styles.muted}>{exerciseInfo(selected).name} · est. 1RM</Text>
+        <Text style={styles.muted}>{t('strength.est1rm', { name: exerciseInfo(selected).name })}</Text>
         <View style={styles.valueRow}>
           <Num style={styles.big}>{round1(toDisplayWeight(current, units))} {weightUnit(units)}</Num>
           {delta !== null && (
             <Text style={[styles.delta, { color: delta >= 0 ? colors.accentText : colors.danger }]}>
-              {delta >= 0 ? '+' : ''}
-              {round1(toDisplayWeight(delta, units))} {weightUnit(units)} vs last workout
+              {t('strength.vsLast', { delta: `${delta >= 0 ? '+' : ''}${round1(toDisplayWeight(delta, units))}`, unit: weightUnit(units) })}
             </Text>
           )}
         </View>
-        <LineChart values={series.map((p) => p.value)} label={`Estimated one-rep max for ${exerciseInfo(selected).name}, ${series.length} workouts`} />
-        {series.length < 2 && <Text style={styles.muted}>Log this exercise again to see a trend line.</Text>}
+        <LineChart values={series.map((p) => p.value)} label={t('strength.chartLabel', { name: exerciseInfo(selected).name, count: series.length })} />
+        {series.length < 2 && <Text style={styles.muted}>{t('strength.trendHint')}</Text>}
       </Card>
 
       <View style={styles.tiles}>
         <Card style={styles.tile}>
-          <Text style={styles.muted}>Sessions</Text>
+          <Text style={styles.muted}>{t('strength.sessions')}</Text>
           <Num style={styles.tileValue}>{stats.sessions}</Num>
-          <Text style={styles.muted}>last 30 days</Text>
+          <Text style={styles.muted}>{t('strength.last30')}</Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={styles.muted}>Personal records</Text>
+          <Text style={styles.muted}>{t('strength.prs')}</Text>
           <Num style={[styles.tileValue, { color: colors.accentText }]}>{stats.prs}</Num>
-          <Text style={styles.muted}>last 30 days</Text>
+          <Text style={styles.muted}>{t('strength.last30')}</Text>
         </Card>
       </View>
 
       <Card style={{ gap: 10 }}>
         <View style={styles.valueRow}>
-          <Text style={styles.cardTitle}>Weekly volume</Text>
-          <Text style={styles.muted}>{weightUnit(units)} lifted, last 7 weeks</Text>
+          <Text style={styles.cardTitle}>{t('strength.weeklyVolume')}</Text>
+          <Text style={styles.muted}>{t('strength.liftedLast7', { unit: weightUnit(units) })}</Text>
         </View>
-        <BarChart values={stats.volume} label="Weekly training volume for the last seven weeks" />
+        <BarChart values={stats.volume} label={t('strength.volumeChartLabel')} />
       </Card>
     </>
   );

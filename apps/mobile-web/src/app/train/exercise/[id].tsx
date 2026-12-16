@@ -4,8 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExerciseImage } from '@/components/exercise-image';
 import { Card, Chip, Label, Num, PrimaryButton } from '@/components/ui';
-import { canonicalId, capitalise, exerciseInfo } from '@/data/exercise-catalog';
+import { canonicalId, exerciseInfo } from '@/data/exercise-catalog';
 import { useHistory } from '@/features/history/store';
+import { useLocale, useT } from '@/features/i18n/store';
+import { translateKnownName, translateTerm } from '@/lib/i18n';
 import { useProgramDraft } from '@/features/programs/draft';
 import { useUnits } from '@/features/units/store';
 import { addExercise } from '@/lib/program-draft';
@@ -24,6 +26,8 @@ function decode(id: string | undefined): string {
 }
 
 export default function ExerciseDetailScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; pick?: string }>();
@@ -43,13 +47,17 @@ export default function ExerciseDetailScreen() {
   const day = draft?.days[pickDay];
   const alreadyAdded = !!day?.slots.some((s) => s.exerciseId === canonicalId(id));
 
-  const tags = [info.level, info.equipment, info.category].filter((t) => t && t !== 'unspecified');
+  const tags = [
+    { kind: 'level' as const, value: info.level },
+    { kind: 'equipment' as const, value: info.equipment },
+    { kind: 'category' as const, value: info.category },
+  ].filter((tag) => tag.value && tag.value !== 'unspecified');
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.column}>
         <View style={styles.topBar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}>
             <Text style={styles.backText}>‹</Text>
           </Pressable>
           <Text style={styles.title} numberOfLines={2}>
@@ -59,8 +67,8 @@ export default function ExerciseDetailScreen() {
 
         {!known ? (
           <Card style={{ gap: 8 }}>
-            <Label>NOT FOUND</Label>
-            <Text style={styles.body}>This exercise is not in the library, but you can still log it in a workout.</Text>
+            <Label>{t('exercise.notFound')}</Label>
+            <Text style={styles.body}>{t('exercise.notFoundBody')}</Text>
           </Card>
         ) : (
           <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: picking ? 120 : 40 }}>
@@ -68,43 +76,48 @@ export default function ExerciseDetailScreen() {
               <View style={styles.photos}>
                 {Array.from({ length: info.images }, (_, i) => (
                   <View key={i} style={styles.photoCol}>
-                    <ExerciseImage exerciseId={id} index={i} style={styles.photo} label={`${info.name}, ${i === 0 ? 'start' : 'finish'} position`} />
-                    <Text style={styles.caption}>{i === 0 ? 'Start' : 'Finish'}</Text>
+                    <ExerciseImage
+                      exerciseId={id}
+                      index={i}
+                      style={styles.photo}
+                      label={t('exercise.photoLabel', { name: info.name, position: i === 0 ? t('photo.start') : t('photo.finish') })}
+                    />
+                    <Text style={styles.caption}>{i === 0 ? t('photo.start') : t('photo.finish')}</Text>
                   </View>
                 ))}
               </View>
             ) : (
-              <Text style={styles.body}>No photo for this exercise.</Text>
+              <Text style={styles.body}>{t('exercise.noPhoto')}</Text>
             )}
 
             <View style={styles.chips}>
-              {tags.map((t) => (
-                <Chip key={t}>{capitalise(t)}</Chip>
+              {tags.map((tag) => (
+                <Chip key={tag.value}>{translateTerm(locale, tag.kind, tag.value)}</Chip>
               ))}
             </View>
 
             <Card style={{ gap: 8 }}>
-              <Label>MUSCLES</Label>
+              <Label>{t('exercise.muscles')}</Label>
               <Text style={styles.body}>
-                <Text style={styles.strong}>Main: </Text>
-                {info.primary.map(capitalise).join(', ') || '—'}
+                <Text style={styles.strong}>{t('exercise.main')}</Text>
+                {info.primary.map((m) => translateTerm(locale, 'muscle', m)).join(', ') || '—'}
               </Text>
               {info.secondary.length > 0 && (
                 <Text style={styles.body}>
-                  <Text style={styles.strong}>Also works: </Text>
-                  {info.secondary.map(capitalise).join(', ')}
+                  <Text style={styles.strong}>{t('exercise.alsoWorks')}</Text>
+                  {info.secondary.map((m) => translateTerm(locale, 'muscle', m)).join(', ')}
                 </Text>
               )}
             </Card>
 
             {best > 0 && (
               <Card style={{ gap: 6 }}>
-                <Label>YOUR HISTORY</Label>
+                <Label>{t('exercise.yourHistory')}</Label>
                 <Num style={styles.big}>{formatWeight(best, units)}</Num>
-                <Text style={styles.muted}>best estimated 1RM</Text>
+                <Text style={styles.muted}>{t('exercise.best1rm')}</Text>
                 {last.length > 0 && (
                   <Text style={styles.muted}>
-                    Last time: {last.map((s) => `${weightText(s.weightKg, units)} ${weightUnit(units)} × ${s.reps}`).join(', ')}
+                    {t('exercise.lastTime', { sets: last.map((s) => `${weightText(s.weightKg, units)} ${weightUnit(units)} × ${s.reps}`).join(', ') })}
                   </Text>
                 )}
               </Card>
@@ -112,7 +125,7 @@ export default function ExerciseDetailScreen() {
 
             {info.steps.length > 0 && (
               <Card style={{ gap: 12 }}>
-                <Label>HOW TO</Label>
+                <Label>{t('photo.howTo')}</Label>
                 {info.steps.map((step, i) => (
                   <View key={i} style={styles.step}>
                     <Text style={styles.stepNo}>{i + 1}</Text>
@@ -122,14 +135,18 @@ export default function ExerciseDetailScreen() {
               </Card>
             )}
 
-            <Text style={styles.source}>Photos and instructions: Free Exercise DB, public domain (Unlicense).</Text>
+            <Text style={styles.source}>{t('exercise.source')}</Text>
           </ScrollView>
         )}
 
         {picking && known && (
           <View style={styles.pickBar}>
             <PrimaryButton
-              title={alreadyAdded ? `Already in ${day?.name || 'this day'}` : `Add to ${day?.name || 'this day'}`}
+              title={
+                alreadyAdded
+                  ? t('exercise.alreadyIn', { day: day?.name ? translateKnownName(locale, day.name) : t('exercise.thisDay') })
+                  : t('exercise.addTo', { day: day?.name ? translateKnownName(locale, day.name) : t('exercise.thisDay') })
+              }
               onPress={
                 alreadyAdded || !day
                   ? undefined

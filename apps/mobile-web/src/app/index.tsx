@@ -9,16 +9,20 @@ import { Card, Cell, Chip, Grid, Label, Num, PrimaryButton, ProgressBar } from '
 import { exerciseInfo } from '@/data/exercise-catalog';
 import { findDay, useAllPrograms } from '@/features/programs/store';
 import { useHistory } from '@/features/history/store';
+import { useLocale, useT } from '@/features/i18n/store';
 import { useMeals } from '@/features/nutrition/store';
 import { OnboardingForm } from '@/features/profile/onboarding-form';
 import { useProfile, useProfileHydrated, useTargets } from '@/features/profile/store';
 import { useWorkout } from '@/features/workout/store';
 import { mealsOnDay, totalsOf } from '@/lib/meal';
 import { estimateMinutes, nextWorkoutDay, weekDays, workoutsThisWeek } from '@/lib/today';
+import { formatNumber, localeTag, translateKnownName, translateTerm, TranslationKey } from '@/lib/i18n';
 import { radius, space } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
 export default function TodayScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -34,15 +38,15 @@ export default function TodayScreen() {
   const programs = useAllPrograms();
   const shownDay = (activeSession && findDay(activeSession.dayId)) || nextWorkoutDay(workouts, programs);
   const shownMuscles = [...new Set(shownDay.slots.map((sl) => exerciseInfo(sl.exerciseId).muscle).filter(Boolean))].slice(0, 4);
-  const week = weekDays(workouts, now);
+  const week = weekDays(workouts, now, locale);
   const doneThisWeek = workoutsThisWeek(workouts, now);
   const eaten = totalsOf(mealsOnDay(meals, now).flatMap((m) => m.items));
-  const macros = [
-    { name: 'Protein', value: Math.round(eaten.protein_g), goal: dailyTargets.protein_g, color: colors.protein },
-    { name: 'Carbs', value: Math.round(eaten.carbs_g), goal: dailyTargets.carbs_g, color: colors.carbs },
-    { name: 'Fat', value: Math.round(eaten.fat_g), goal: dailyTargets.fat_g, color: colors.fat },
+  const macros: { key: TranslationKey; value: number; goal: number; color: string }[] = [
+    { key: 'macro.protein', value: Math.round(eaten.protein_g), goal: dailyTargets.protein_g, color: colors.protein },
+    { key: 'macro.carbs', value: Math.round(eaten.carbs_g), goal: dailyTargets.carbs_g, color: colors.carbs },
+    { key: 'macro.fat', value: Math.round(eaten.fat_g), goal: dailyTargets.fat_g, color: colors.fat },
   ];
-  const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateLabel = new Date().toLocaleDateString(localeTag(locale), { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (hydrated && !hasProfile) return <OnboardingForm />;
 
@@ -51,31 +55,31 @@ export default function TodayScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.date}>{dateLabel}</Text>
-          <Text style={styles.title}>Today</Text>
+          <Text style={styles.title}>{t('nav.today')}</Text>
         </View>
         <View style={styles.streak}>
           <Icon name="bolt" size={16} color={colors.accentText} strokeWidth={2.2} />
-          <Text style={styles.streakText}>{doneThisWeek === 0 ? 'No workouts this week yet' : `${doneThisWeek} workout${doneThisWeek === 1 ? '' : 's'} this week`}</Text>
+          <Text style={styles.streakText}>{doneThisWeek === 0 ? t('home.noWorkouts') : t('home.workoutsThisWeek', { count: doneThisWeek })}</Text>
         </View>
       </View>
 
       <Grid>
       <Cell>
       <Card style={{ gap: 14, flexGrow: 1 }}>
-        <Label>{activeSession ? 'IN PROGRESS' : 'UP NEXT'}</Label>
+        <Label>{activeSession ? t('home.inProgress') : t('home.upNext')}</Label>
         <View>
-          <Text style={styles.workoutName}>{shownDay.name}</Text>
+          <Text style={styles.workoutName}>{translateKnownName(locale, shownDay.name)}</Text>
           <Text style={styles.muted}>
-            {shownDay.slots.length} exercises · about {estimateMinutes(shownDay)} min
+            {t('home.exercisesAbout', { count: shownDay.slots.length, minutes: estimateMinutes(shownDay) })}
           </Text>
         </View>
         <View style={styles.row}>
           {shownMuscles.map((m) => (
-            <Chip key={m}>{m}</Chip>
+            <Chip key={m}>{translateTerm(locale, 'muscle', m)}</Chip>
           ))}
         </View>
         <PrimaryButton
-          title={activeSession ? 'Resume workout' : 'Start workout'}
+          title={activeSession ? t('home.resume') : t('home.start')}
           onPress={() => {
             if (!activeSession) startWorkout(shownDay.id);
             router.push('/train/session');
@@ -89,11 +93,11 @@ export default function TodayScreen() {
         <MacroRing value={Math.round(eaten.kcal)} goal={dailyTargets.kcal} />
         <View style={styles.macros}>
           {macros.map((m) => (
-            <View key={m.name}>
+            <View key={m.key}>
               <View style={styles.macroHead}>
-                <Text style={styles.macroName}>{m.name}</Text>
+                <Text style={styles.macroName}>{t(m.key)}</Text>
                 <Num style={styles.muted}>
-                  {m.value} / {m.goal} g
+                  {formatNumber(locale, m.value)} / {formatNumber(locale, m.goal)} g
                 </Num>
               </View>
               <ProgressBar value={m.value} goal={m.goal} color={m.color} />
@@ -106,7 +110,19 @@ export default function TodayScreen() {
 
       <Card style={styles.week}>
         {week.map((d, i) => (
-          <View key={i} style={styles.day} accessible accessibilityLabel={`${d.label}${d.isToday ? ', today' : ''}${d.done ? ', workout done' : ''}`}>
+          <View
+            key={i}
+            style={styles.day}
+            accessible
+            accessibilityLabel={
+              d.isToday
+                ? d.done
+                  ? t('home.dayTodayDone', { label: d.label })
+                  : t('home.dayToday', { label: d.label })
+                : d.done
+                  ? t('home.dayDone', { label: d.label })
+                  : d.label
+            }>
             <Text style={[styles.dayLetter, d.isToday && { color: colors.text, fontWeight: '800' }]}>
               {d.label}
             </Text>

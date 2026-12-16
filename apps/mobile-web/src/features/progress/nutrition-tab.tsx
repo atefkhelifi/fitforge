@@ -4,14 +4,17 @@ import { StyleSheet, Text, View } from 'react-native';
 import { BarChart } from '@/components/charts';
 import { Card, Label, Num } from '@/components/ui';
 import { useMeals } from '@/features/nutrition/store';
+import { useLocale, useT } from '@/features/i18n/store';
+import { formatNumber, weekdayNarrow } from '@/lib/i18n';
 import { useTargets } from '@/features/profile/store';
 import { mealsOnDay, totalsOf } from '@/lib/meal';
 import { createStyles, useColors } from '@/theme/use-theme';
 
 const DAY = 24 * 60 * 60 * 1000;
-const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export function NutritionTab() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const meals = useMeals((s) => s.meals);
@@ -20,15 +23,15 @@ export function NutritionTab() {
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const t = now - (6 - i) * DAY;
-    return { letter: letters[new Date(t).getDay()], totals: totalsOf(mealsOnDay(meals, t).flatMap((m) => m.items)) };
+    return { letter: weekdayNarrow(locale, new Date(t)), totals: totalsOf(mealsOnDay(meals, t).flatMap((m) => m.items)) };
   });
   const logged = days.filter((d) => d.totals.kcal > 0);
 
   if (logged.length === 0) {
     return (
       <Card style={{ gap: 8 }}>
-        <Label>NO DATA YET</Label>
-        <Text style={styles.muted}>Log meals in the Nutrition tab and your daily calories will show up here.</Text>
+        <Label>{t('common.noData')}</Label>
+        <Text style={styles.muted}>{t('nutritionTab.noDataBody')}</Text>
       </Card>
     );
   }
@@ -39,10 +42,10 @@ export function NutritionTab() {
     <>
       <Card style={{ gap: 10 }}>
         <View style={styles.head}>
-          <Text style={styles.title}>Calories, last 7 days</Text>
-          <Text style={styles.muted}>Target {targets.kcal.toLocaleString('en-US')} kcal</Text>
+          <Text style={styles.title}>{t('nutritionTab.title')}</Text>
+          <Text style={styles.muted}>{t('nutritionTab.target', { kcal: formatNumber(locale, targets.kcal) })}</Text>
         </View>
-        <BarChart values={days.map((d) => d.totals.kcal)} height={120} label="Calories eaten per day over the last seven days" />
+        <BarChart values={days.map((d) => d.totals.kcal)} height={120} label={t('nutritionTab.chartLabel')} />
         <View style={styles.letters}>
           {days.map((d, i) => (
             <Text key={i} style={styles.letter}>
@@ -54,14 +57,14 @@ export function NutritionTab() {
 
       <View style={styles.tiles}>
         <Card style={styles.tile}>
-          <Text style={styles.muted}>Avg calories</Text>
-          <Num style={styles.tileValue}>{avg((d) => d.totals.kcal).toLocaleString('en-US')}</Num>
-          <Text style={styles.muted}>per logged day</Text>
+          <Text style={styles.muted}>{t('nutritionTab.avgCalories')}</Text>
+          <Num style={styles.tileValue}>{formatNumber(locale, avg((d) => d.totals.kcal))}</Num>
+          <Text style={styles.muted}>{t('nutritionTab.perLoggedDay')}</Text>
         </Card>
         <Card style={styles.tile}>
-          <Text style={styles.muted}>Avg protein</Text>
+          <Text style={styles.muted}>{t('nutritionTab.avgProtein')}</Text>
           <Num style={[styles.tileValue, { color: colors.protein }]}>{avg((d) => d.totals.protein_g)} g</Num>
-          <Text style={styles.muted}>target {targets.protein_g} g</Text>
+          <Text style={styles.muted}>{t('nutritionTab.targetG', { protein: targets.protein_g })}</Text>
         </Card>
       </View>
     </>

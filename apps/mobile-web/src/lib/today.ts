@@ -1,22 +1,23 @@
 import { ProgramDay, Program } from '@/data/programs';
 
 import { localDateKey } from './body';
+import { Locale, weekdayNarrow } from './i18n';
 import { FinishedWorkout, startOfWeek } from './stats';
 
 export type WeekDay = { label: string; done: boolean; isToday: boolean };
 
-const LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEKDAY_COUNT = 7;
 
 /** Monday to Sunday of the current week, marking days with a finished workout and today. */
-export function weekDays(workouts: FinishedWorkout[], now: number): WeekDay[] {
+export function weekDays(workouts: FinishedWorkout[], now: number, locale: Locale = 'en'): WeekDay[] {
   const doneDays = new Set(workouts.map((w) => localDateKey(w.startedAt)));
   const todayKey = localDateKey(now);
   const monday = new Date(startOfWeek(now));
-  return LABELS.map((label, i) => {
+  return Array.from({ length: WEEKDAY_COUNT }, (_, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     const key = localDateKey(d.getTime());
-    return { label, done: doneDays.has(key), isToday: key === todayKey };
+    return { label: weekdayNarrow(locale, d), done: doneDays.has(key), isToday: key === todayKey };
   });
 }
 

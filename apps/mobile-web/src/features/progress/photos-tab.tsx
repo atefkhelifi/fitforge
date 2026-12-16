@@ -4,12 +4,15 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'rea
 
 import { Card, Label } from '@/components/ui';
 import { useAuth } from '@/features/auth/auth-provider';
+import { useT } from '@/features/i18n/store';
+import { TranslationKey } from '@/lib/i18n';
 import { deletePhoto, listPhotos, uploadPhoto } from '@/features/photos/api';
 import { Angle, angles, comparePair, daysBetween, Photo } from '@/lib/photos';
 import { radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
 export function PhotosTab() {
+  const t = useT();
   const styles = useStyles();
   const colors = useColors();
   const { configured, session } = useAuth();
@@ -36,7 +39,7 @@ export function PhotosTab() {
         }
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load photos.');
+        if (!cancelled) setError(e instanceof Error ? e.message : t('photos.loadFailed'));
       })
       .finally(() => {
         if (!cancelled) setLoadedKey(key);
@@ -44,7 +47,7 @@ export function PhotosTab() {
     return () => {
       cancelled = true;
     };
-  }, [userId, key]);
+  }, [userId, key, t]);
 
   const add = async (source: 'camera' | 'library') => {
     setError(null);
@@ -52,7 +55,7 @@ export function PhotosTab() {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          setError('Camera permission is needed to take a photo. You can choose one from your gallery instead.');
+          setError(t('common.cameraPermission'));
           return;
         }
       }
@@ -63,7 +66,7 @@ export function PhotosTab() {
       await uploadPhoto(result.assets[0].uri, angle);
       setReload((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the photo.');
+      setError(e instanceof Error ? e.message : t('photos.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -80,7 +83,7 @@ export function PhotosTab() {
       await deletePhoto(photo);
       setReload((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not delete the photo.');
+      setError(e instanceof Error ? e.message : t('photos.deleteFailed'));
     } finally {
       setBusy(false);
     }
@@ -89,12 +92,8 @@ export function PhotosTab() {
   if (!configured || !session) {
     return (
       <Card style={{ gap: 8 }}>
-        <Label>SIGN IN REQUIRED</Label>
-        <Text style={styles.muted}>
-          {configured
-            ? 'Progress photos are stored privately in your account. Sign in from the Profile tab to add and view them.'
-            : 'Progress photos need Supabase. Add your keys to .env first (see the Profile tab).'}
-        </Text>
+        <Label>{t('photos.signInRequired')}</Label>
+        <Text style={styles.muted}>{configured ? t('photos.signInBody') : t('photos.supabaseBody')}</Text>
       </Card>
     );
   }
@@ -104,7 +103,7 @@ export function PhotosTab() {
   return (
     <>
       <Card style={{ gap: 12 }}>
-        <Label>ADD A PHOTO</Label>
+        <Label>{t('photos.addPhoto')}</Label>
         <View style={styles.row}>
           {angles.map((a) => (
             <Pressable
@@ -113,33 +112,41 @@ export function PhotosTab() {
               accessibilityState={{ selected: a.value === angle }}
               onPress={() => setAngle(a.value)}
               style={[styles.chip, a.value === angle && { backgroundColor: colors.primary }]}>
-              <Text style={[styles.chipText, a.value === angle && { color: colors.onPrimary }]}>{a.label}</Text>
+              <Text style={[styles.chipText, a.value === angle && { color: colors.onPrimary }]}>{t(`angle.${a.value}` as TranslationKey)}</Text>
             </Pressable>
           ))}
         </View>
         <View style={styles.row}>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => add('camera')} style={[styles.button, { flex: 1 }]}>
-            <Text style={styles.buttonText}>Take photo</Text>
+            <Text style={styles.buttonText}>{t('nutrition.takePhoto')}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => add('library')} style={[styles.button, { flex: 1 }]}>
-            <Text style={styles.buttonText}>Gallery</Text>
+            <Text style={styles.buttonText}>{t('nutrition.gallery')}</Text>
           </Pressable>
         </View>
         {(busy || loading) && <ActivityIndicator color={colors.primary} />}
         {error && <Text style={styles.error}>{error}</Text>}
-        <Text style={styles.muted}>Photos are private to your account. Use the same pose, light and distance each time for a fair comparison.</Text>
+        <Text style={styles.muted}>{t('photos.privacyNote')}</Text>
       </Card>
 
       {pair && (
         <Card style={{ gap: 10 }}>
           <View style={styles.head}>
-            <Text style={styles.title}>Before and after</Text>
-            <Text style={styles.muted}>{daysBetween(pair.before.date, pair.after.date)} days apart</Text>
+            <Text style={styles.title}>{t('photos.beforeAfter')}</Text>
+            <Text style={styles.muted}>{t('photos.daysApart', { count: daysBetween(pair.before.date, pair.after.date) })}</Text>
           </View>
           <View style={styles.row}>
             {[pair.before, pair.after].map((p, i) => (
               <View key={p.id} style={{ flex: 1, gap: 6 }}>
-                <Image source={{ uri: p.url }} style={styles.compareImage} accessibilityLabel={`${i === 0 ? 'Before' : 'After'} photo, ${p.angle}, ${p.date}`} />
+                <Image
+                  source={{ uri: p.url }}
+                  style={styles.compareImage}
+                  accessibilityLabel={t('photos.positionPhoto', {
+                    position: i === 0 ? t('photos.before') : t('photos.after'),
+                    angle: t(`angle.${p.angle}` as TranslationKey),
+                    date: p.date,
+                  })}
+                />
                 <Text style={styles.caption}>{p.date}</Text>
               </View>
             ))}
@@ -149,19 +156,19 @@ export function PhotosTab() {
 
       {photos.length === 0 && !loading ? (
         <Card style={{ gap: 8 }}>
-          <Label>NO PHOTOS YET</Label>
-          <Text style={styles.muted}>Add your first photo above. After a second one of the same angle you get a before and after view.</Text>
+          <Label>{t('photos.noPhotos')}</Label>
+          <Text style={styles.muted}>{t('photos.noPhotosBody')}</Text>
         </Card>
       ) : (
         <View style={styles.grid}>
           {photos.map((p) => (
             <View key={p.id} style={styles.tile}>
-              <Image source={{ uri: p.url }} style={styles.thumb} accessibilityLabel={`${p.angle} photo from ${p.date}`} />
+              <Image source={{ uri: p.url }} style={styles.thumb} accessibilityLabel={t('photos.photoFrom', { angle: t(`angle.${p.angle}` as TranslationKey), date: p.date })} />
               <Text style={styles.caption}>
-                {p.date} · {p.angle}
+                {p.date} · {t(`angle.${p.angle}` as TranslationKey)}
               </Text>
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => remove(p)} style={styles.delete}>
-                <Text style={[styles.deleteText, confirmId === p.id && { color: colors.danger }]}>{confirmId === p.id ? 'Tap again to delete' : 'Delete'}</Text>
+                <Text style={[styles.deleteText, confirmId === p.id && { color: colors.danger }]}>{confirmId === p.id ? t('photos.tapAgainDelete') : t('common.delete')}</Text>
               </Pressable>
             </View>
           ))}

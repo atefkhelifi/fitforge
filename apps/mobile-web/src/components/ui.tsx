@@ -69,7 +69,7 @@ export function ProgressBar({ value, goal, color }: { value: number; goal: numbe
 
 const useStyles = createStyles((colors) => StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.xl },
-  label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 },
+  label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' },
   chip: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: colors.text, fontSize: 12, fontWeight: '600' },
   button: {

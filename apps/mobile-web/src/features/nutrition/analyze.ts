@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { analysisSchema, MealAnalysis } from '@/lib/meal';
+import { getLocale, translateCurrent } from '@/features/i18n/store';
 import { buildGeminiBody, GEMINI_MODELS, geminiErrorMessage, getSharedGeminiKey, parseGeminiResponse, shouldFallBack } from '@/lib/meal-ai';
 import { supabase } from '@/lib/supabase';
 
@@ -19,7 +20,7 @@ export async function prepareImage(uri: string): Promise<string> {
   context.resize({ width: 1024 });
   const image = await context.renderAsync();
   const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-  if (!result.base64) throw new Error('Could not read the photo.');
+  if (!result.base64) throw new Error(translateCurrent('analyze.photoRead'));
   return result.base64;
 }
 
@@ -30,7 +31,7 @@ async function analyzeViaServer(client: NonNullable<typeof supabase>, input: Inp
   });
 
   if (error) {
-    let message = 'Analysis failed. Try again.';
+    let message = translateCurrent('analyze.failed');
     const response = (error as { context?: unknown }).context;
     if (response instanceof Response) {
       try {
@@ -44,7 +45,7 @@ async function analyzeViaServer(client: NonNullable<typeof supabase>, input: Inp
   }
 
   const parsed = analysisSchema.safeParse(data);
-  if (!parsed.success) throw new Error('The AI returned an unexpected answer. Try again.');
+  if (!parsed.success) throw new Error(translateCurrent('analyze.unexpected'));
   return parsed.data;
 }
 
@@ -85,15 +86,15 @@ async function analyzeWithSharedKey(apiKey: string, input: Input): Promise<MealA
     const attempt = await callGemini(apiKey, model, input);
     if (attempt.ok) {
       // parseGeminiResponse already sanitises the shape, so this only guards against a future mismatch.
-      const parsed = analysisSchema.safeParse(parseGeminiResponse(attempt.data));
-      if (!parsed.success) throw new Error('The AI returned an unexpected answer. Try again.');
+      const parsed = analysisSchema.safeParse(parseGeminiResponse(attempt.data, getLocale()));
+      if (!parsed.success) throw new Error(translateCurrent('analyze.unexpected'));
       return parsed.data;
     }
     last = attempt;
     if (attempt.status !== 0 && !shouldFallBack(attempt.status)) break; // bad key or bad request: another model will not help
   }
-  if (last.status === 0) throw new Error('Could not reach Google. Check your internet connection.');
-  throw new Error(geminiErrorMessage(last.status, last.body));
+  if (last.status === 0) throw new Error(translateCurrent('analyze.unreachable'));
+  throw new Error(geminiErrorMessage(last.status, last.body, getLocale()));
 }
 
 export async function analyzeMeal(input: Input): Promise<MealAnalysis> {
@@ -112,5 +113,5 @@ export async function analyzeMeal(input: Input): Promise<MealAnalysis> {
   }
 
   if (sharedKey) return analyzeWithSharedKey(sharedKey, input);
-  throw new Error(supabase ? SIGN_IN_MESSAGE : NO_AI_MESSAGE);
+  throw new Error(translateCurrent(supabase ? 'analyze.signIn' : 'analyze.noAi'));
 }

@@ -2,19 +2,24 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
-import { Card, Label, PrimaryButton } from '@/components/ui';
+import { Card, Chip, Label, Num, PrimaryButton } from '@/components/ui';
 import { useAuth } from '@/features/auth/auth-provider';
+import { useLocale, useLocaleStore, useT } from '@/features/i18n/store';
+import { formatNumber, LANGUAGE_NAMES, LOCALES, Locale, localeTag, TranslationKey } from '@/lib/i18n';
 import { PrivacyCard } from '@/features/privacy/privacy-card';
 import { useUnitsStore } from '@/features/units/store';
 import { hasSharedGeminiKey } from '@/lib/meal-ai';
 import { formatHeight, formatWeight, Units } from '@/lib/units';
 import { useProfile, useTargets } from '@/features/profile/store';
 import { syncAll, useSyncStatus } from '@/features/sync/sync';
-import { radius } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { createStyles, ThemeMode, useColors, useThemeMode } from '@/theme/use-theme';
 
 export default function ProfileScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -23,6 +28,7 @@ export default function ProfileScreen() {
   const sync = useSyncStatus();
   const units = useUnitsStore((s) => s.units);
   const setUnits = useUnitsStore((s) => s.setUnits);
+  const setLocale = useLocaleStore((s) => s.setLocale);
   const themeMode = useThemeMode((s) => s.mode);
   const setThemeMode = useThemeMode((s) => s.setMode);
   const { configured, loading, session, signIn, signUp, signOut } = useAuth();
@@ -39,148 +45,261 @@ export default function ProfileScreen() {
     setBusy(false);
   };
 
+  const macros: { key: TranslationKey; value: number; color: string }[] = [
+    { key: 'macro.protein', value: targets.protein_g, color: colors.protein },
+    { key: 'macro.carbs', value: targets.carbs_g, color: colors.carbs },
+    { key: 'macro.fat', value: targets.fat_g, color: colors.fat },
+  ];
+  const aiReady = hasSharedGeminiKey() || session;
+  const syncDot =
+    sync.status === 'done' ? colors.accent : sync.status === 'syncing' ? colors.primary : sync.status === 'error' ? colors.danger : colors.textMuted;
+
   return (
     <Screen>
-      <Text style={styles.title}>Profile</Text>
+      <Text style={styles.title}>{t('profile.title')}</Text>
 
-      <Card style={{ gap: 10 }}>
-        <Label>DAILY TARGETS</Label>
-        <Text style={styles.email}>{targets.kcal.toLocaleString('en-US')} kcal</Text>
-        <Text style={styles.note}>
-          Protein {targets.protein_g} g · Carbs {targets.carbs_g} g · Fat {targets.fat_g} g
-        </Text>
+      <Card style={styles.card}>
+        <Label>{t('profile.dailyTargets')}</Label>
+        <View style={styles.kcalRow}>
+          <Num style={styles.kcal}>{formatNumber(locale, targets.kcal)}</Num>
+          <Text style={styles.kcalUnit}>kcal</Text>
+        </View>
+        <View style={styles.macroList}>
+          {macros.map((m) => (
+            <View key={m.key} style={styles.macroRow}>
+              <View style={[styles.macroDot, { backgroundColor: m.color }]} />
+              <Text style={styles.macroName}>{t(m.key)}</Text>
+              <Num style={styles.macroValue}>
+                {formatNumber(locale, m.value)} g
+              </Num>
+            </View>
+          ))}
+        </View>
         {profile && (
-          <Text style={styles.note}>
-            {formatWeight(profile.weightKg, units)} · {formatHeight(profile.heightCm, units)} · {profile.age} years
-          </Text>
+          <View style={styles.chipRow}>
+            <Chip>{formatWeight(profile.weightKg, units)}</Chip>
+            <Chip>{formatHeight(profile.heightCm, units)}</Chip>
+            <Chip>{t('profile.years', { age: profile.age })}</Chip>
+          </View>
         )}
-        <Pressable accessibilityRole="button" onPress={() => router.push('/onboarding')} style={styles.secondary}>
-          <Text style={styles.secondaryText}>{profile ? 'Edit profile' : 'Set up targets'}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/onboarding')}
+          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+          <Text style={styles.secondaryText}>{profile ? t('profile.edit') : t('profile.setupTargets')}</Text>
         </Pressable>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <Label>APPEARANCE</Label>
-        <View style={styles.modes}>
+      <Card style={styles.card}>
+        <Label>{t('profile.appearance')}</Label>
+        <View style={styles.segmented}>
           {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => (
             <Pressable
               key={m}
               accessibilityRole="button"
               accessibilityState={{ selected: themeMode === m }}
               onPress={() => setThemeMode(m)}
-              style={[styles.mode, themeMode === m && { backgroundColor: colors.primary }]}>
-              <Text style={[styles.modeText, themeMode === m && { color: colors.onPrimary }]}>{m}</Text>
+              style={({ pressed }) => [
+                styles.segment,
+                themeMode === m && { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.segmentText, themeMode === m && { color: colors.onPrimary }]}>{t(`theme.${m}` as TranslationKey)}</Text>
             </Pressable>
           ))}
         </View>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <Label>UNITS</Label>
-        <View style={styles.modes}>
+      <Card style={styles.card}>
+        <Label>{t('profile.language')}</Label>
+        <View style={styles.segmented}>
+          {LOCALES.map((l) => (
+            <Pressable
+              key={l}
+              accessibilityRole="button"
+              accessibilityState={{ selected: locale === l }}
+              accessibilityLabel={LANGUAGE_NAMES[l]}
+              onPress={() => setLocale(l as Locale)}
+              style={({ pressed }) => [
+                styles.segment,
+                locale === l && { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.segmentText, locale === l && { color: colors.onPrimary }]}>{LANGUAGE_NAMES[l]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Label>{t('profile.unitsLabel')}</Label>
+        <View style={styles.unitList}>
           {(['metric', 'imperial'] as Units[]).map((u) => (
             <Pressable
               key={u}
               accessibilityRole="button"
               accessibilityState={{ selected: units === u }}
               onPress={() => setUnits(u)}
-              style={[styles.mode, units === u && { backgroundColor: colors.primary }]}>
-              <Text style={[styles.unitText, units === u && { color: colors.onPrimary }]}>{u === 'metric' ? 'Metric (kg, cm)' : 'Imperial (lb, ft)'}</Text>
+              style={({ pressed }) => [
+                styles.unitRow,
+                units === u && { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.unitLabel, units === u && { color: colors.onPrimary }]}>
+                {t(u === 'metric' ? 'units.metric' : 'units.imperial')}
+              </Text>
+              {units === u && <Icon name="check" size={18} color={colors.onPrimary} strokeWidth={2.6} />}
             </Pressable>
           ))}
         </View>
-        <Text style={styles.note}>Changes how weights and heights are shown and typed. Your data is not altered.</Text>
+        <Text style={styles.note}>{t('units.note')}</Text>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <Label>AI MEAL SCAN</Label>
-        <Text style={styles.note}>
-          {hasSharedGeminiKey() || session
-            ? 'Meal scans use the Gemini key configured by the app owner. No key needed.'
-            : 'Sign in to analyse meals. No Gemini key needed.'}
-        </Text>
+      <Card style={styles.card}>
+        <Label>{t('profile.aiMealScan')}</Label>
+        <View style={styles.statusRow}>
+          <View style={[styles.statusDot, { backgroundColor: aiReady ? colors.accent : colors.carbs }]} />
+          <Text style={styles.note}>{aiReady ? t('profile.aiConfigured') : t('profile.aiSignIn')}</Text>
+        </View>
       </Card>
 
       <PrivacyCard />
 
       {!configured && (
-        <Card style={{ gap: 8 }}>
-          <Label>LOCAL MODE</Label>
-          <Text style={styles.note}>
-            Supabase is not configured, so workouts are not saved. Copy .env.example to .env, add your project URL and anon key, then
-            restart the dev server.
-          </Text>
+        <Card style={styles.card}>
+          <Label>{t('profile.localMode')}</Label>
+          <Text style={styles.note}>{t('profile.localModeBody')}</Text>
         </Card>
       )}
 
-      {configured && loading && <ActivityIndicator color={colors.primary} />}
+      {configured && loading && (
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      )}
 
       {configured && !loading && session && (
-        <Card style={{ gap: 12 }}>
-          <Label>SIGNED IN</Label>
-          <Text style={styles.email}>{session.user.email}</Text>
-          <Text style={styles.note}>
-            {sync.status === 'syncing' && 'Syncing…'}
-            {sync.status === 'done' && sync.lastAt !== null && `Synced at ${new Date(sync.lastAt).toLocaleTimeString()}`}
-            {sync.status === 'error' && `Sync failed: ${sync.error}`}
-            {sync.status === 'idle' && 'Not synced yet'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => syncAll()} style={styles.secondary}>
-            <Text style={styles.secondaryText}>Sync now</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={signOut} style={styles.secondary}>
-            <Text style={styles.secondaryText}>Sign out</Text>
+        <Card style={styles.card}>
+          <Label>{t('profile.signedIn')}</Label>
+          <View style={styles.accountRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{(session.user.email?.[0] ?? '?').toUpperCase()}</Text>
+            </View>
+            <Text style={styles.email} numberOfLines={1}>
+              {session.user.email}
+            </Text>
+          </View>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, { backgroundColor: syncDot }]} />
+            <Text style={styles.note}>
+              {sync.status === 'syncing' && t('profile.syncing')}
+              {sync.status === 'done' && sync.lastAt !== null && t('profile.syncedAt', { time: new Date(sync.lastAt).toLocaleTimeString(localeTag(locale)) })}
+              {sync.status === 'error' && t('profile.syncFailed', { error: sync.error ?? '' })}
+              {sync.status === 'idle' && t('profile.notSynced')}
+            </Text>
+          </View>
+          <PrimaryButton title={t('profile.syncNow')} onPress={() => syncAll()} />
+          <Pressable accessibilityRole="button" onPress={signOut} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <Text style={styles.dangerText}>{t('profile.signOut')}</Text>
           </Pressable>
         </Card>
       )}
 
       {configured && !loading && !session && (
-        <Card style={{ gap: 12 }}>
-          <Label>ACCOUNT</Label>
+        <Card style={styles.card}>
+          <Label>{t('profile.account')}</Label>
           <TextInput
-            accessibilityLabel="Email"
+            accessibilityLabel={t('profile.email')}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
-            placeholder="Email"
+            placeholder={t('profile.email')}
             placeholderTextColor={colors.textMuted}
             style={styles.input}
           />
           <TextInput
-            accessibilityLabel="Password"
+            accessibilityLabel={t('profile.password')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             autoComplete="password"
-            placeholder="Password (min 6 characters)"
+            placeholder={t('profile.passwordPlaceholder')}
             placeholderTextColor={colors.textMuted}
             style={styles.input}
           />
           {message && <Text style={styles.message}>{message}</Text>}
-          <PrimaryButton title={busy ? 'Please wait…' : 'Sign in'} onPress={busy ? undefined : () => submit('in')} />
-          <Pressable accessibilityRole="button" onPress={busy ? undefined : () => submit('up')} style={styles.secondary}>
-            <Text style={styles.secondaryText}>Create account</Text>
+          <PrimaryButton title={busy ? t('profile.pleaseWait') : t('profile.signIn')} onPress={busy ? undefined : () => submit('in')} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={busy ? undefined : () => submit('up')}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <Text style={styles.secondaryText}>{t('profile.createAccount')}</Text>
           </Pressable>
         </Card>
       )}
-
-      <View />
     </Screen>
   );
 }
 
 const useStyles = createStyles((colors) => StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-  note: { color: colors.textMuted, fontSize: 15, lineHeight: 22 },
-  email: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  input: { height: 48, borderRadius: radius.md, backgroundColor: colors.surface2, color: colors.text, paddingHorizontal: 14, fontSize: 16 },
-  message: { color: colors.carbs, fontSize: 14, lineHeight: 20 },
-  modes: { flexDirection: 'row', gap: 8 },
-  mode: { flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  unitText: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  modeText: { color: colors.text, fontSize: 14, fontWeight: '700', textTransform: 'capitalize' },
-  secondary: { height: 48, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  card: { gap: space.md },
+  note: { color: colors.textMuted, fontSize: 15, lineHeight: 22, flexShrink: 1 },
+  email: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  kcalRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  kcal: { fontSize: 38, fontWeight: '800', letterSpacing: -0.5 },
+  kcalUnit: { color: colors.textMuted, fontSize: 15, fontWeight: '700' },
+  macroList: { gap: space.sm },
+  macroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.surface2,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    minHeight: 44,
+  },
+  macroDot: { width: 9, height: 9, borderRadius: 5 },
+  macroName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
+  macroValue: { fontSize: 16, fontWeight: '800' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  input: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.surface2,
+    backgroundColor: colors.surface2,
+    color: colors.text,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
+  },
+  message: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  segmented: { flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.md, padding: 4, gap: 2 },
+  segment: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm, paddingVertical: space.sm },
+  segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '700', textAlign: 'center', textTransform: 'capitalize' },
+  unitList: { backgroundColor: colors.surface2, borderRadius: radius.md, padding: 4, gap: 2 },
+  unitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 48,
+    borderRadius: 11,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  unitLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '700' },
+  secondary: { minHeight: 48, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 10 },
+  secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  dangerText: { color: colors.danger, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  pressed: { opacity: 0.85 },
+  loading: { alignItems: 'center', paddingVertical: space.lg },
+  statusRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  statusDot: { width: 9, height: 9, borderRadius: 5, marginTop: 6 },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.onPrimary, fontSize: 18, fontWeight: '800' },
 }));

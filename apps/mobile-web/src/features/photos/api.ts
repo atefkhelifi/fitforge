@@ -1,4 +1,5 @@
 import { prepareImage } from '@/features/nutrition/analyze';
+import { translateCurrent } from '@/features/i18n/store';
 import { localDateKey } from '@/lib/body';
 import { Angle, base64ToBytes, Photo, photoPath } from '@/lib/photos';
 import { supabase } from '@/lib/supabase';
@@ -7,9 +8,9 @@ const BUCKET = 'progress-photos';
 const URL_LIFETIME_SECONDS = 3600;
 
 async function requireUserId(): Promise<string> {
-  if (!supabase) throw new Error('Photos need Supabase. Add your keys to .env first.');
+  if (!supabase) throw new Error(translateCurrent('photos.needSupabase'));
   const { data } = await supabase.auth.getSession();
-  if (!data.session) throw new Error('Sign in from the Profile tab to keep progress photos.');
+  if (!data.session) throw new Error(translateCurrent('photos.signInTab'));
   return data.session.user.id;
 }
 

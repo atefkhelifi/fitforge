@@ -1,3 +1,5 @@
+import type { Locale } from './i18n';
+import { translate } from './i18n';
 import type { MealAnalysis, MealItem } from './meal';
 
 // Prompt, schema and sanitising for the meal analysis. The Edge Function in
@@ -89,11 +91,11 @@ const clamp = (v: unknown, max: number) => {
 };
 
 /** The model's numbers are untrusted input: clamp them and drop anything that is not an item. */
-export function sanitizeAnalysis(raw: unknown): MealAnalysis {
+export function sanitizeAnalysis(raw: unknown, locale: Locale = 'en'): MealAnalysis {
   const r = (raw ?? {}) as Record<string, unknown>;
   const rawItems = Array.isArray(r.items) ? (r.items as Record<string, unknown>[]) : [];
   const items: MealItem[] = rawItems.slice(0, 30).map((i) => ({
-    name: String(i?.name ?? 'Food').slice(0, 80),
+    name: String(i?.name ?? translate(locale, 'ai.mealFallback')).slice(0, 80),
     grams: clamp(i?.grams, 5000),
     kcal: clamp(i?.kcal, 5000),
     protein_g: clamp(i?.protein_g, 500),
@@ -104,7 +106,7 @@ export function sanitizeAnalysis(raw: unknown): MealAnalysis {
   }));
   return {
     is_food: r.is_food === true && items.length > 0,
-    dish_name: String(r.dish_name ?? 'Meal').slice(0, 80),
+    dish_name: String(r.dish_name ?? translate(locale, 'ai.mealFallback')).slice(0, 80),
     items,
     overall_confidence: clamp(r.overall_confidence, 1),
     assumptions: (Array.isArray(r.assumptions) ? r.assumptions : []).slice(0, 8).map((a) => String(a).slice(0, 200)),
@@ -112,29 +114,29 @@ export function sanitizeAnalysis(raw: unknown): MealAnalysis {
 }
 
 /** Turns a Gemini generateContent response into a sanitised analysis, or throws a user-facing error. */
-export function parseGeminiResponse(data: unknown): MealAnalysis {
+export function parseGeminiResponse(data: unknown, locale: Locale = 'en'): MealAnalysis {
   const d = data as {
     promptFeedback?: { blockReason?: string };
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
-  if (d?.promptFeedback?.blockReason) throw new Error('This meal could not be analysed.');
+  if (d?.promptFeedback?.blockReason) throw new Error(translate(locale, 'ai.couldNotAnalyse'));
   const text = d?.candidates?.[0]?.content?.parts?.find((p) => typeof p.text === 'string')?.text;
-  if (!text) throw new Error('No analysis returned. Try again.');
+  if (!text) throw new Error(translate(locale, 'ai.noAnalysis'));
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('The AI returned an unreadable answer. Try again.');
+    throw new Error(translate(locale, 'ai.unreadable'));
   }
-  return sanitizeAnalysis(parsed);
+  return sanitizeAnalysis(parsed, locale);
 }
 
 /** Maps a failed Gemini HTTP response to a message the user can act on. */
-export function geminiErrorMessage(status: number, body: unknown): string {
+export function geminiErrorMessage(status: number, body: unknown, locale: Locale = 'en'): string {
   const err = (body as { error?: { status?: string; details?: { reason?: string }[] } } | null)?.error;
   const reason = err?.details?.find((d) => d.reason)?.reason;
-  if (status === 429) return 'The free AI quota is used up for now. Try again in a minute.';
-  if (status === 503 || status === 500 || status === 504) return 'The AI service is busy right now. Try again in a minute.';
-  if (reason === 'API_KEY_INVALID' || status === 401 || status === 403) return 'Google rejected that API key. Check EXPO_PUBLIC_GEMINI_API_KEY in .env.';
-  return 'Analysis failed. Try again.';
+  if (status === 429) return translate(locale, 'ai.quota');
+  if (status === 503 || status === 500 || status === 504) return translate(locale, 'ai.busy');
+  if (reason === 'API_KEY_INVALID' || status === 401 || status === 403) return translate(locale, 'ai.badKey');
+  return translate(locale, 'analyze.failed');
 }

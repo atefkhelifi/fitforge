@@ -5,8 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExerciseImage } from '@/components/exercise-image';
 import { FilterRow } from '@/components/filter-row';
-import { canonicalId, capitalise, CatalogExercise, EQUIPMENT, getCatalog, LEVELS, MUSCLES } from '@/data/exercise-catalog';
+import { canonicalId, CatalogExercise, EQUIPMENT, getCatalog, LEVELS, MUSCLES } from '@/data/exercise-catalog';
 import { useProgramDraft } from '@/features/programs/draft';
+import { useLocale, useT } from '@/features/i18n/store';
+import { translateKnownName, translateTerm } from '@/lib/i18n';
 import { ExerciseFilters, filterExercises, noFilters } from '@/lib/exercise-search';
 import { addExercise } from '@/lib/program-draft';
 import { exercisePath, href } from '@/lib/nav';
@@ -16,11 +18,19 @@ import { createStyles, useColors } from '@/theme/use-theme';
 type RowProps = { item: CatalogExercise; picking: boolean; added: boolean; onOpen: (id: string) => void; onAdd: (id: string) => void };
 
 const Row = memo(function Row({ item, picking, added, onOpen, onAdd }: RowProps) {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
-  const sub = [capitalise(item.primary[0] ?? ''), item.equipment ?? 'unspecified', item.level].filter(Boolean).join(' · ');
+  const sub = [
+    item.primary[0] ? translateTerm(locale, 'muscle', item.primary[0]) : '',
+    translateTerm(locale, 'equipment', item.equipment ?? 'unspecified'),
+    translateTerm(locale, 'level', item.level),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View style={styles.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}. ${sub}. Open details`} onPress={() => onOpen(item.id)} style={styles.rowMain}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('library.openDetails', { name: item.name, sub })} onPress={() => onOpen(item.id)} style={styles.rowMain}>
         <ExerciseImage exerciseId={item.id} style={styles.thumb} label="" />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.name} numberOfLines={2}>
@@ -34,7 +44,7 @@ const Row = memo(function Row({ item, picking, added, onOpen, onAdd }: RowProps)
       {picking && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={added ? `${item.name} is already in this day` : `Add ${item.name}`}
+          accessibilityLabel={added ? t('library.alreadyInDay', { name: item.name }) : t('library.addA11y', { name: item.name })}
           disabled={added}
           onPress={() => onAdd(item.id)}
           style={[styles.add, added && styles.added]}>
@@ -46,6 +56,8 @@ const Row = memo(function Row({ item, picking, added, onOpen, onAdd }: RowProps)
 });
 
 export default function LibraryScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -73,42 +85,44 @@ export default function LibraryScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.topBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}>
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>{picking ? 'Add exercise' : 'Exercises'}</Text>
-          {picking && day && <Text style={styles.sub}>Adding to {day.name || 'this day'}</Text>}
+          <Text style={styles.title}>{picking ? t('library.addTitle') : t('library.title')}</Text>
+          {picking && day && (
+            <Text style={styles.sub}>{t('library.addingTo', { day: day.name ? translateKnownName(locale, day.name) : t('exercise.thisDay') })}</Text>
+          )}
         </View>
         {picking && (
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.done}>
-            <Text style={styles.doneText}>Done</Text>
+            <Text style={styles.doneText}>{t('library.done')}</Text>
           </Pressable>
         )}
       </View>
 
       <TextInput
-        accessibilityLabel="Search exercises"
+        accessibilityLabel={t('library.searchA11y')}
         value={filters.query}
         onChangeText={(query) => setFilters((f) => ({ ...f, query }))}
-        placeholder="Search by name, muscle or equipment"
+        placeholder={t('library.searchPlaceholder')}
         placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
         style={styles.search}
       />
-      <FilterRow label="MUSCLE" options={MUSCLES} value={filters.muscle} onChange={(muscle) => setFilters((f) => ({ ...f, muscle }))} />
-      <FilterRow label="EQUIPMENT" options={EQUIPMENT} value={filters.equipment} onChange={(equipment) => setFilters((f) => ({ ...f, equipment }))} />
-      <FilterRow label="LEVEL" options={LEVELS} value={filters.level} onChange={(level) => setFilters((f) => ({ ...f, level }))} />
+      <FilterRow label={t('library.muscleLabel')} options={MUSCLES} format={(o) => translateTerm(locale, 'muscle', o)} value={filters.muscle} onChange={(muscle) => setFilters((f) => ({ ...f, muscle }))} />
+      <FilterRow label={t('library.equipmentLabel')} options={EQUIPMENT} format={(o) => translateTerm(locale, 'equipment', o)} value={filters.equipment} onChange={(equipment) => setFilters((f) => ({ ...f, equipment }))} />
+      <FilterRow label={t('library.levelLabel')} options={LEVELS} format={(o) => translateTerm(locale, 'level', o)} value={filters.level} onChange={(level) => setFilters((f) => ({ ...f, level }))} />
 
       <View style={styles.countRow}>
         <Text style={styles.sub} accessibilityLiveRegion="polite">
-          {results.length} exercise{results.length === 1 ? '' : 's'}
+          {t('library.count', { count: results.length })}
         </Text>
         {hasFilter && (
           <Pressable accessibilityRole="button" onPress={() => setFilters(noFilters)} style={styles.clear}>
-            <Text style={styles.clearText}>Clear filters</Text>
+            <Text style={styles.clearText}>{t('library.clearFilters')}</Text>
           </Pressable>
         )}
       </View>
@@ -123,7 +137,7 @@ export default function LibraryScreen() {
           keyExtractor={(e) => e.id}
           renderItem={({ item }) => <Row item={item} picking={picking} added={inDay.has(canonicalId(item.id))} onOpen={open} onAdd={add} />}
           ListHeaderComponent={header}
-          ListEmptyComponent={<Text style={[styles.sub, { padding: 24, textAlign: 'center' }]}>No exercises match. Try fewer filters or a different word.</Text>}
+          ListEmptyComponent={<Text style={[styles.sub, { padding: 24, textAlign: 'center' }]}>{t('library.empty')}</Text>}
           keyboardShouldPersistTaps="handled"
           initialNumToRender={12}
           windowSize={7}

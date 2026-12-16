@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { Card, Label, Num, PrimaryButton } from '@/components/ui';
 import { deleteWeight, logWeight, useBody } from '@/features/body/store';
+import { useT } from '@/features/i18n/store';
 import { recentAverage, sortedEntries, weeklyChange } from '@/lib/body';
 import { limits } from '@/lib/targets';
 import { formatWeight, fromDisplayWeight, round1, toDisplayWeight, weightText, weightUnit } from '@/lib/units';
@@ -12,6 +13,7 @@ import { radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
 export function BodyTab() {
+  const t = useT();
   const styles = useStyles();
   const colors = useColors();
   const entries = useBody((s) => s.entries);
@@ -38,10 +40,10 @@ export function BodyTab() {
   return (
     <>
       <Card style={{ gap: 12 }}>
-        <Label>LOG TODAY&apos;S WEIGHT</Label>
+        <Label>{t('body.logToday')}</Label>
         <View style={styles.row}>
           <TextInput
-            accessibilityLabel={`Weight in ${weightUnit(units)}`}
+            accessibilityLabel={t('body.weightIn', { unit: weightUnit(units) })}
             value={text}
             onChangeText={setText}
             keyboardType="decimal-pad"
@@ -51,29 +53,28 @@ export function BodyTab() {
           />
           <Text style={styles.unit}>{weightUnit(units)}</Text>
         </View>
-        <PrimaryButton title="Save weight" onPress={valid ? submit : undefined} />
-        <Text style={styles.muted}>Weigh yourself at the same time each day. The 7-day average smooths out daily swings.</Text>
+        <PrimaryButton title={t('body.saveWeight')} onPress={valid ? submit : undefined} />
+        <Text style={styles.muted}>{t('body.tip')}</Text>
       </Card>
 
       {latest ? (
         <>
           <Card style={{ gap: 10 }}>
-            <Text style={styles.muted}>Body weight</Text>
+            <Text style={styles.muted}>{t('body.current')}</Text>
             <View style={styles.valueRow}>
               <Num style={styles.big}>{formatWeight(latest.weightKg, units)}</Num>
               {change !== null && (
                 <Text style={styles.delta}>
-                  {change >= 0 ? '+' : ''}
-                  {round1(toDisplayWeight(change, units))} {weightUnit(units)} in 7 days
+                  {t('body.in7Days', { delta: `${change >= 0 ? '+' : ''}${round1(toDisplayWeight(change, units))}`, unit: weightUnit(units) })}
                 </Text>
               )}
             </View>
-            {avg !== null && <Text style={styles.muted}>7-day average {formatWeight(avg, units)}</Text>}
+            {avg !== null && <Text style={styles.muted}>{t('body.avg7', { value: formatWeight(avg, units) })}</Text>}
             <LineChart
               values={sorted.slice(-60).map((e) => toDisplayWeight(e.weightKg, units))}
-              label={`Body weight over ${Math.min(sorted.length, 60)} entries, latest ${weightText(latest.weightKg, units)} ${units === 'imperial' ? 'pounds' : 'kilograms'}`}
+              label={t('body.chartLabel', { count: Math.min(sorted.length, 60), latest: weightText(latest.weightKg, units) })}
             />
-            {sorted.length < 2 && <Text style={styles.muted}>Log your weight on another day to see a trend line.</Text>}
+            {sorted.length < 2 && <Text style={styles.muted}>{t('body.trendHint')}</Text>}
           </Card>
 
           <Card style={{ paddingVertical: 6, paddingHorizontal: 16 }}>
@@ -81,7 +82,7 @@ export function BodyTab() {
               <View key={e.date} style={[styles.entry, i > 0 && styles.entryBorder]}>
                 <Text style={styles.entryDate}>{e.date}</Text>
                 <Num style={styles.entryValue}>{formatWeight(e.weightKg, units)}</Num>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Delete weight for ${e.date}`} onPress={() => deleteWeight(e.date)} style={styles.remove}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('body.deleteA11y', { date: e.date })} onPress={() => deleteWeight(e.date)} style={styles.remove}>
                   <Text style={styles.removeText}>×</Text>
                 </Pressable>
               </View>
@@ -90,8 +91,8 @@ export function BodyTab() {
         </>
       ) : (
         <Card style={{ gap: 8 }}>
-          <Label>NO DATA YET</Label>
-          <Text style={styles.muted}>Save your first weight above to start your trend.</Text>
+          <Label>{t('common.noData')}</Label>
+          <Text style={styles.muted}>{t('body.noDataBody')}</Text>
         </Card>
       )}
     </>

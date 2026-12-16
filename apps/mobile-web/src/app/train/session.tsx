@@ -8,6 +8,8 @@ import { Icon } from '@/components/icon';
 import { Card, Num, PrimaryButton } from '@/components/ui';
 import { exerciseInfo } from '@/data/exercise-catalog';
 import { useHistory } from '@/features/history/store';
+import { useLocale, useT } from '@/features/i18n/store';
+import { translateKnownName, translateTerm } from '@/lib/i18n';
 import { useWorkout } from '@/features/workout/store';
 import { useNow } from '@/features/workout/use-now';
 import { estimate1RM, formatClock } from '@/lib/formulas';
@@ -18,6 +20,8 @@ import { maxContentWidth, radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
 export default function SessionScreen() {
+  const tr = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -55,17 +59,17 @@ export default function SessionScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.wrap}>
         <View style={styles.topBar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('common.back')} onPress={() => router.back()} style={styles.iconBtn}>
             <Text style={styles.iconBtnText}>‹</Text>
           </Pressable>
           <View style={{ alignItems: 'center' }}>
-            <Text style={styles.sessionName}>{session.dayName}</Text>
+            <Text style={styles.sessionName}>{translateKnownName(locale, session.dayName)}</Text>
             <Num style={styles.muted}>
-              {formatClock((now - session.startedAt) / 1000)} · Exercise {ei + 1} of {session.exercises.length}
+              {formatClock((now - session.startedAt) / 1000)} · {tr('session.exerciseOf', { current: ei + 1, total: session.exercises.length })}
             </Num>
           </View>
           <Pressable accessibilityRole="button" onPress={onEnd} style={styles.iconBtn}>
-            <Text style={styles.endText}>End</Text>
+            <Text style={styles.endText}>{tr('session.end')}</Text>
           </Pressable>
         </View>
 
@@ -80,14 +84,19 @@ export default function SessionScreen() {
             <ExercisePhoto key={ex.exerciseId} exerciseId={ex.exerciseId} onInfo={() => router.push(href(exercisePath(ex.exerciseId)))} />
             <Text style={styles.exName}>{info.name}</Text>
             <Text style={styles.muted}>
-              {info.muscle} · {ex.sets.length} sets · {ex.repMin}–{ex.repMax} reps · rest {formatClock(ex.restS)}
+              {tr('session.setsRepsRest', {
+                muscle: translateTerm(locale, 'muscle', info.muscle),
+                sets: ex.sets.length,
+                reps: `${ex.repMin}–${ex.repMax}`,
+                rest: formatClock(ex.restS),
+              })}
             </Text>
 
             <View style={styles.setRow}>
-              <Text style={[styles.colHead, { width: 28 }]}>SET</Text>
-              <Text style={[styles.colHead, { width: 64 }]}>PREV</Text>
+              <Text style={[styles.colHead, { width: 28 }]}>{tr('session.colSet')}</Text>
+              <Text style={[styles.colHead, { width: 64 }]}>{tr('session.colPrev')}</Text>
               <Text style={[styles.colHead, { flex: 1, textAlign: 'center' }]}>{weightUnit(session.units).toUpperCase()}</Text>
-              <Text style={[styles.colHead, { flex: 1, textAlign: 'center' }]}>REPS</Text>
+              <Text style={[styles.colHead, { flex: 1, textAlign: 'center' }]}>{tr('session.colReps')}</Text>
               <View style={{ width: 44 }} />
             </View>
 
@@ -103,7 +112,7 @@ export default function SessionScreen() {
                   )}
                 </View>
                 <TextInput
-                  accessibilityLabel={`Set ${si + 1} weight ${weightUnit(session.units)}`}
+                  accessibilityLabel={tr('session.weightA11y', { n: si + 1, unit: weightUnit(session.units) })}
                   value={s.weight}
                   onChangeText={(t) => updateSet(ei, si, { weight: t.replace(',', '.') })}
                   keyboardType="decimal-pad"
@@ -111,7 +120,7 @@ export default function SessionScreen() {
                   style={[styles.input, s.done && styles.inputDone]}
                 />
                 <TextInput
-                  accessibilityLabel={`Set ${si + 1} reps`}
+                  accessibilityLabel={tr('session.repsA11y', { n: si + 1 })}
                   value={s.reps}
                   onChangeText={(t) => updateSet(ei, si, { reps: t.replace(/[^0-9]/g, '') })}
                   keyboardType="number-pad"
@@ -120,7 +129,7 @@ export default function SessionScreen() {
                 />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={s.done ? `Undo set ${si + 1}` : `Complete set ${si + 1}`}
+                  accessibilityLabel={s.done ? tr('session.undoSet', { n: si + 1 }) : tr('session.completeSet', { n: si + 1 })}
                   onPress={() => onToggle(si)}
                   style={[styles.check, s.done && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
                   <Icon name="check" size={20} strokeWidth={3} color={s.done ? colors.onAccent : colors.primary} />
@@ -129,7 +138,7 @@ export default function SessionScreen() {
             ))}
 
             <Pressable accessibilityRole="button" onPress={() => addSet(ei)} style={styles.addSet}>
-              <Text style={styles.addSetText}>+ Add set</Text>
+              <Text style={styles.addSetText}>{tr('session.addSet')}</Text>
             </Pressable>
           </Card>
 
@@ -139,15 +148,15 @@ export default function SessionScreen() {
               disabled={ei === 0}
               onPress={() => goTo(ei - 1)}
               style={[styles.navBtn, ei === 0 && { opacity: 0.4 }]}>
-              <Text style={styles.navText}>Previous</Text>
+              <Text style={styles.navText}>{tr('session.previous')}</Text>
             </Pressable>
             {isLast ? (
               <View style={{ flex: 1 }}>
-                <PrimaryButton title="Finish workout" onPress={onFinish} />
+                <PrimaryButton title={tr('session.finish')} onPress={onFinish} />
               </View>
             ) : (
               <View style={{ flex: 1 }}>
-                <PrimaryButton title={`Next: ${exerciseInfo(session.exercises[ei + 1].exerciseId).name}`} onPress={() => goTo(ei + 1)} />
+                <PrimaryButton title={tr('session.nextExercise', { name: exerciseInfo(session.exercises[ei + 1].exerciseId).name })} onPress={() => goTo(ei + 1)} />
               </View>
             )}
           </View>
@@ -156,14 +165,14 @@ export default function SessionScreen() {
         {resting && (
           <View style={styles.rest} accessibilityLiveRegion="polite">
             <View style={{ flex: 1 }}>
-              <Text style={styles.restLabel}>REST</Text>
+              <Text style={styles.restLabel}>{tr('session.rest')}</Text>
               <Num style={styles.restTime}>{formatClock(restLeft)}</Num>
             </View>
             <Pressable accessibilityRole="button" onPress={() => addRest(15)} style={styles.restBtn}>
               <Text style={styles.navText}>+15s</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={skipRest} style={[styles.restBtn, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.navText, { color: colors.onPrimary }]}>Skip</Text>
+              <Text style={[styles.navText, { color: colors.onPrimary }]}>{tr('session.skip')}</Text>
             </Pressable>
           </View>
         )}
@@ -185,7 +194,7 @@ const useStyles = createStyles((colors) => StyleSheet.create({
   segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.surface2 },
   exName: { color: colors.text, fontSize: 22, fontWeight: '800' },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  colHead: { color: colors.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  colHead: { color: colors.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   prev: { width: 64, gap: 2 },
   prevText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
   pr: { alignSelf: 'flex-start', backgroundColor: colors.accent, color: colors.onAccent, borderRadius: 6, paddingHorizontal: 5, fontSize: 10, fontWeight: '800', overflow: 'hidden' },
@@ -220,7 +229,7 @@ const useStyles = createStyles((colors) => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  restLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 },
+  restLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   restTime: { fontSize: 26, fontWeight: '800' },
   restBtn: { height: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
 }));

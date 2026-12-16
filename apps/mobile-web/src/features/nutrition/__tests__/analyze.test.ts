@@ -1,11 +1,15 @@
 /* eslint-disable import/first -- vi.mock calls must run before the imports they replace */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
+}));
 vi.mock('expo-image-manipulator', () => ({ ImageManipulator: {}, SaveFormat: { JPEG: 'jpeg' } }));
 // No Supabase configured: this is the situation behind "Meal analysis needs Supabase".
 vi.mock('@/lib/supabase', () => ({ supabase: null }));
 
 import { analyzeMeal, NO_AI_MESSAGE, SIGN_IN_MESSAGE } from '../analyze';
+import { useLocaleStore } from '@/features/i18n/store';
 
 const good = {
   candidates: [
@@ -30,6 +34,8 @@ const good = {
 const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(() => {
+  // Pin the language: the store otherwise defaults to the machine's locale.
+  useLocaleStore.setState({ locale: 'en' });
   vi.stubEnv('EXPO_PUBLIC_GEMINI_API_KEY', '');
 });
 afterEach(() => {

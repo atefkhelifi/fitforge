@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { exerciseImages, exerciseInfo } from '@/data/exercise-catalog';
+import { useT } from '@/features/i18n/store';
 import { radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
@@ -49,6 +50,7 @@ export function ExerciseImage({ exerciseId, index = 0, style, label }: Props) {
 
 /** A large photo for the workout screen: tap to flip between the start and end position, with a "How to" shortcut. */
 export function ExercisePhoto({ exerciseId, height = 170, onInfo }: { exerciseId: string; height?: number; onInfo?: () => void }) {
+  const t = useT();
   const styles = useStyles();
   const info = exerciseInfo(exerciseId);
   const [position, setPosition] = useState(0);
@@ -59,7 +61,7 @@ export function ExercisePhoto({ exerciseId, height = 170, onInfo }: { exerciseId
     <View style={[styles.wrap, { height }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={canFlip ? `${info.name}. Showing position ${position + 1} of ${info.images}. Tap to show the other position.` : info.name}
+        accessibilityLabel={canFlip ? `${info.name}. ${t('photo.positionOf', { current: position + 1, total: info.images })}` : info.name}
         disabled={!canFlip}
         onPress={() => setPosition((p) => (p + 1) % info.images)}
         style={StyleSheet.absoluteFill}>
@@ -67,12 +69,12 @@ export function ExercisePhoto({ exerciseId, height = 170, onInfo }: { exerciseId
       </Pressable>
       {canFlip && (
         <View style={styles.badge} pointerEvents="none">
-          <Text style={styles.badgeText}>{position === 0 ? 'Start' : 'Finish'} · tap to flip</Text>
+          <Text style={styles.badgeText}>{position === 0 ? t('photo.startTap') : t('photo.finishTap')}</Text>
         </View>
       )}
       {onInfo && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`How to do ${info.name}`} onPress={onInfo} style={styles.info}>
-          <Text style={styles.infoText}>How to</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('photo.howToDo', { name: info.name })} onPress={onInfo} style={styles.info}>
+          <Text style={styles.infoText}>{t('photo.howTo')}</Text>
         </Pressable>
       )}
     </View>

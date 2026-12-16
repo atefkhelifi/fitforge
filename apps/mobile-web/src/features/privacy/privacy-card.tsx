@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Card, Label } from '@/components/ui';
 import { useAuth } from '@/features/auth/auth-provider';
+import { useT } from '@/features/i18n/store';
 import { radius } from '@/theme/tokens';
 import { createStyles } from '@/theme/use-theme';
 
@@ -11,6 +12,7 @@ import { clearLocalData, deleteAccount, exportData } from './actions';
 type Pending = 'device' | 'account' | null;
 
 export function PrivacyCard() {
+  const t = useT();
   const styles = useStyles();
   const { session } = useAuth();
   const [pending, setPending] = useState<Pending>(null);
@@ -24,7 +26,7 @@ export function PrivacyCard() {
       await fn();
       setMessage(done);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      setMessage(e instanceof Error ? e.message : t('privacy.genericError'));
     } finally {
       setBusy(false);
       setPending(null);
@@ -43,37 +45,37 @@ export function PrivacyCard() {
 
   return (
     <Card style={{ gap: 10 }}>
-      <Label>YOUR DATA</Label>
-      <Text style={styles.note}>Download everything this app holds about you, or delete it.</Text>
+      <Label>{t('privacy.title')}</Label>
+      <Text style={styles.note}>{t('privacy.intro')}</Text>
 
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(exportData, 'Export ready.')} style={styles.button}>
-        <Text style={styles.buttonText}>Export my data</Text>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => run(exportData, t('privacy.exportDone'))} style={styles.button}>
+        <Text style={styles.buttonText}>{t('privacy.export')}</Text>
       </Pressable>
 
       <Pressable
         accessibilityRole="button"
         disabled={busy}
-        onPress={() => confirm('device', clearLocalData, 'Data on this device deleted.')}
+        onPress={() => confirm('device', clearLocalData, t('privacy.deletedDevice'))}
         style={[styles.button, pending === 'device' && styles.danger]}>
         <Text style={[styles.buttonText, pending === 'device' && styles.dangerText]}>
-          {pending === 'device' ? 'Tap again to delete data on this device' : 'Delete data on this device'}
+          {pending === 'device' ? t('privacy.deleteDeviceConfirm') : t('privacy.deleteDevice')}
         </Text>
       </Pressable>
-      {pending === 'device' && <Text style={styles.warn}>This removes your profile, workouts, meals and weights from this device. Anything synced to your account stays there.</Text>}
+      {pending === 'device' && <Text style={styles.warn}>{t('privacy.deleteDeviceWarn')}</Text>}
 
       {session && (
         <>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
-            onPress={() => confirm('account', deleteAccount, 'Account deleted.')}
+            onPress={() => confirm('account', deleteAccount, t('privacy.accountDeleted'))}
             style={[styles.button, pending === 'account' && styles.danger]}>
             <Text style={[styles.buttonText, pending === 'account' && styles.dangerText]}>
-              {pending === 'account' ? 'Tap again to permanently delete my account' : 'Delete my account'}
+              {pending === 'account' ? t('privacy.deleteAccountConfirm') : t('privacy.deleteAccount')}
             </Text>
           </Pressable>
           {pending === 'account' && (
-            <Text style={styles.warn}>This permanently deletes your account and everything synced to it, including progress photos. It cannot be undone.</Text>
+            <Text style={styles.warn}>{t('privacy.deleteAccountWarn')}</Text>
           )}
         </>
       )}

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { useBody } from '@/features/body/store';
+import { translateCurrent } from '@/features/i18n/store';
 import { useHistory } from '@/features/history/store';
 import { syncMeal, useMeals } from '@/features/nutrition/store';
 import { saveProfileRemote } from '@/features/profile/api';
@@ -81,7 +82,7 @@ export async function syncAll(): Promise<void> {
     if (newWorkouts.length > 0) useHistory.setState((s) => ({ workouts: [...s.workouts, ...newWorkouts] }));
     for (const w of localWorkouts.filter((w) => !remoteStarts.has(w.startedAt))) {
       const result = await saveWorkout({ dayId: w.dayId, dayName: w.dayName, startedAt: w.startedAt, endedAt: w.endedAt, sets: w.sets });
-      if (result === 'error') throw new Error('Could not upload a workout.');
+      if (result === 'error') throw new Error(translateCurrent('sync.uploadWorkoutFailed'));
     }
 
     // ---- Meals ----
@@ -109,14 +110,14 @@ export async function syncAll(): Promise<void> {
           id: m.id,
           eatenAt: ms(m.eaten_at),
           mealType: (m.meal_type ?? 'snack') as MealType,
-          dishName: m.dish_name ?? items[0]?.name ?? 'Meal',
+          dishName: m.dish_name ?? items[0]?.name ?? translateCurrent('ai.mealFallback'),
           source: m.source === 'text' ? 'text' : 'photo',
           items,
         };
       });
     if (newMeals.length > 0) useMeals.setState((s) => ({ meals: [...s.meals, ...newMeals] }));
     for (const m of localMeals.filter((m) => !remoteTimes.has(m.eatenAt))) {
-      if (!(await syncMeal(m))) throw new Error('Could not upload a meal.');
+      if (!(await syncMeal(m))) throw new Error(translateCurrent('sync.uploadMealFailed'));
     }
 
     // ---- Weight ----
@@ -159,7 +160,7 @@ export async function syncAll(): Promise<void> {
 
     useSyncStatus.setState({ status: 'done', lastAt: Date.now(), error: null });
   } catch (e) {
-    useSyncStatus.setState({ status: 'error', error: e instanceof Error ? e.message : 'Sync failed.' });
+    useSyncStatus.setState({ status: 'error', error: e instanceof Error ? e.message : translateCurrent('sync.failed') });
   } finally {
     running = false;
   }

@@ -5,6 +5,8 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View 
 import { Screen } from '@/components/screen';
 import { Card, Cell, Chip, Grid, Label, Num, PrimaryButton, ProgressBar } from '@/components/ui';
 import { analyzeMeal, prepareImage } from '@/features/nutrition/analyze';
+import { useLocale, useT } from '@/features/i18n/store';
+import { formatNumber, TranslationKey } from '@/lib/i18n';
 import { deleteMeal, syncMeal, useMeals } from '@/features/nutrition/store';
 import { useTargets } from '@/features/profile/store';
 import {
@@ -26,6 +28,8 @@ const round = (n: number) => Math.round(n);
 type Picked = { uri: string; base64: string } | null;
 
 export default function NutritionScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const { meals, addMeal } = useMeals();
@@ -50,7 +54,7 @@ export default function NutritionScreen() {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          setError('Camera permission is needed to take a photo. You can choose one from your gallery instead.');
+          setError(t('common.cameraPermission'));
           return;
         }
       }
@@ -62,7 +66,7 @@ export default function NutritionScreen() {
       const uri = result.assets[0].uri;
       setPhoto({ uri, base64: await prepareImage(uri) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load the photo.');
+      setError(e instanceof Error ? e.message : t('nutrition.photoLoadFailed'));
     } finally {
       setBusy(false);
     }
@@ -74,13 +78,13 @@ export default function NutritionScreen() {
     try {
       const result = await analyzeMeal({ imageBase64: photo?.base64, note: note.trim() || undefined });
       if (!result.is_food) {
-        setError('That does not look like food. Try another photo or describe the meal.');
+        setError(t('nutrition.notFood'));
         return;
       }
       setAnalysis(result);
       setGrams(result.items.map((i) => i.grams));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Analysis failed. Try again.');
+      setError(e instanceof Error ? e.message : t('analyze.failed'));
     } finally {
       setBusy(false);
     }
@@ -107,32 +111,32 @@ export default function NutritionScreen() {
     addMeal(meal);
     reset();
     const synced = await syncMeal(meal).catch(() => false);
-    setSaveNote(synced ? 'Meal saved to your account.' : 'Meal saved on this device. Sign in to sync it.');
+    setSaveNote(synced ? t('nutrition.savedSynced') : t('nutrition.savedLocal'));
   };
 
   if (analysis) {
     const items = analysis.items.map((item, i) => scaleItem(item, grams[i]));
-    const t = totalsOf(items);
+    const tot = totalsOf(items);
     return (
       <Screen>
-        <Text style={styles.title}>Review meal</Text>
-        {photo && <Image source={{ uri: photo.uri }} style={styles.preview} accessibilityLabel="Meal photo" />}
+        <Text style={styles.title}>{t('nutrition.reviewTitle')}</Text>
+        {photo && <Image source={{ uri: photo.uri }} style={styles.preview} accessibilityLabel={t('nutrition.mealPhoto')} />}
         <View style={styles.headRow}>
           <View style={{ flex: 1 }}>
-            <Label>DETECTED</Label>
+            <Label>{t('nutrition.detected')}</Label>
             <Text style={styles.dish}>{analysis.dish_name}</Text>
-            <Text style={styles.muted}>{round(analysis.overall_confidence * 100)}% confidence</Text>
+            <Text style={styles.muted}>{t('nutrition.confidence', { pct: round(analysis.overall_confidence * 100) })}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Num style={styles.kcal}>{round(t.kcal)}</Num>
+            <Num style={styles.kcal}>{formatNumber(locale, tot.kcal)}</Num>
             <Text style={styles.muted}>kcal</Text>
           </View>
         </View>
 
         <View style={styles.macroRow}>
-          <MacroBox label="PROTEIN" value={t.protein_g} color={colors.protein} />
-          <MacroBox label="CARBS" value={t.carbs_g} color={colors.carbs} />
-          <MacroBox label="FAT" value={t.fat_g} color={colors.fat} />
+          <MacroBox label={t('macro.protein')} value={tot.protein_g} color={colors.protein} />
+          <MacroBox label={t('macro.carbs')} value={tot.carbs_g} color={colors.carbs} />
+          <MacroBox label={t('macro.fat')} value={tot.fat_g} color={colors.fat} />
         </View>
 
         <Card style={{ paddingVertical: 6, paddingHorizontal: 16 }}>
@@ -141,13 +145,13 @@ export default function NutritionScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Num style={styles.muted}>
-                  {round(item.kcal)} kcal · P {round(item.protein_g)} · C {round(item.carbs_g)} · F {round(item.fat_g)}
+                  {formatNumber(locale, round(item.kcal))} kcal · {t('macro.protein')[0]} {round(item.protein_g)} · {t('macro.carbs')[0]} {round(item.carbs_g)} · {t('macro.fat')[0]} {round(item.fat_g)}
                 </Num>
               </View>
               <View style={styles.stepper}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Decrease ${item.name} portion`}
+                  accessibilityLabel={t('nutrition.decreasePortion', { name: item.name })}
                   onPress={() => setGrams((g) => g.map((v, j) => (j === i ? Math.max(10, v - 10) : v)))}
                   style={styles.stepBtn}>
                   <Text style={styles.stepText}>−</Text>
@@ -155,7 +159,7 @@ export default function NutritionScreen() {
                 <Num style={styles.grams}>{round(grams[i])} g</Num>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Increase ${item.name} portion`}
+                  accessibilityLabel={t('nutrition.increasePortion', { name: item.name })}
                   onPress={() => setGrams((g) => g.map((v, j) => (j === i ? v + 10 : v)))}
                   style={styles.stepBtn}>
                   <Text style={styles.stepText}>+</Text>
@@ -165,9 +169,9 @@ export default function NutritionScreen() {
           ))}
         </Card>
 
-        {looksTooBig(t) && (
+        {looksTooBig(tot) && (
           <Text style={styles.warn} accessibilityRole="alert">
-            That is a lot for one meal ({round(t.kcal)} kcal). If the photo shows several plates or a table of ingredients, scan one plate at a time or lower the portions below.
+            {t('nutrition.tooBig', { kcal: formatNumber(locale, round(tot.kcal)) })}
           </Text>
         )}
 
@@ -181,46 +185,46 @@ export default function NutritionScreen() {
               accessibilityState={{ selected: m === mealType }}
               onPress={() => setMealType(m)}
               style={[styles.typeChip, m === mealType && { backgroundColor: colors.primary }]}>
-              <Text style={[styles.typeText, m === mealType && { color: colors.onPrimary }]}>{m}</Text>
+              <Text style={[styles.typeText, m === mealType && { color: colors.onPrimary }]}>{t(`meal.${m}` as TranslationKey)}</Text>
             </Pressable>
           ))}
         </View>
 
-        <PrimaryButton title="Save meal" onPress={save} />
+        <PrimaryButton title={t('nutrition.saveMeal')} onPress={save} />
         <Pressable accessibilityRole="button" onPress={reset} style={styles.secondary}>
-          <Text style={styles.secondaryText}>Discard</Text>
+          <Text style={styles.secondaryText}>{t('nutrition.discard')}</Text>
         </Pressable>
-        <Text style={styles.disclaimer}>Estimates only. Not medical or dietary advice.</Text>
+        <Text style={styles.disclaimer}>{t('nutrition.disclaimer')}</Text>
       </Screen>
     );
   }
 
   return (
     <Screen wide>
-      <Text style={styles.title}>Nutrition</Text>
+      <Text style={styles.title}>{t('nav.nutrition')}</Text>
 
       <Grid>
       <Cell>
       <Card style={{ gap: 12, flexGrow: 1 }}>
-        <Label>SCAN A MEAL</Label>
+        <Label>{t('nutrition.scanMeal')}</Label>
         {photo ? (
-          <Image source={{ uri: photo.uri }} style={styles.preview} accessibilityLabel="Selected meal photo" />
+          <Image source={{ uri: photo.uri }} style={styles.preview} accessibilityLabel={t('nutrition.selectedMealPhoto')} />
         ) : (
-          <Text style={styles.muted}>Take a photo of your plate or describe it. You can correct the portions before saving.</Text>
+          <Text style={styles.muted}>{t('nutrition.scanHint')}</Text>
         )}
         <View style={styles.row}>
           <Pressable accessibilityRole="button" onPress={() => pick('camera')} disabled={busy} style={[styles.secondary, { flex: 1 }]}>
-            <Text style={styles.secondaryText}>Take photo</Text>
+            <Text style={styles.secondaryText}>{t('nutrition.takePhoto')}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => pick('library')} disabled={busy} style={[styles.secondary, { flex: 1 }]}>
-            <Text style={styles.secondaryText}>Gallery</Text>
+            <Text style={styles.secondaryText}>{t('nutrition.gallery')}</Text>
           </Pressable>
         </View>
         <TextInput
-          accessibilityLabel="Meal description"
+          accessibilityLabel={t('nutrition.mealDescription')}
           value={note}
           onChangeText={setNote}
-          placeholder={photo ? 'Add a note (optional), e.g. cooked with 1 tbsp oil' : 'Or describe it, e.g. 2 eggs and 100 g rice'}
+          placeholder={photo ? t('nutrition.notePlaceholder') : t('nutrition.describePlaceholder')}
           placeholderTextColor={colors.textMuted}
           multiline
           style={styles.input}
@@ -229,7 +233,7 @@ export default function NutritionScreen() {
         {busy ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
-          <PrimaryButton title="Analyse" onPress={photo || note.trim() ? analyse : undefined} />
+          <PrimaryButton title={t('nutrition.analyse')} onPress={photo || note.trim() ? analyse : undefined} />
         )}
         {saveNote && <Text style={styles.muted}>{saveNote}</Text>}
       </Card>
@@ -237,16 +241,16 @@ export default function NutritionScreen() {
 
       <Cell>
       <Card style={{ gap: 12, flexGrow: 1 }}>
-        <Label>TODAY</Label>
+        <Label>{t('nutrition.todayLabel')}</Label>
         <View style={styles.headRow}>
-          <Num style={styles.kcal}>{round(dayTotals.kcal)}</Num>
-          <Text style={styles.muted}>of {dailyTargets.kcal.toLocaleString('en-US')} kcal</Text>
+          <Num style={styles.kcal}>{formatNumber(locale, round(dayTotals.kcal))}</Num>
+          <Text style={styles.muted}>{t('nutrition.ofTarget', { target: formatNumber(locale, dailyTargets.kcal) })}</Text>
         </View>
         <ProgressBar value={dayTotals.kcal} goal={dailyTargets.kcal} color={colors.primary} />
         <View style={styles.macroRow}>
-          <MacroBox label="PROTEIN" value={dayTotals.protein_g} color={colors.protein} />
-          <MacroBox label="CARBS" value={dayTotals.carbs_g} color={colors.carbs} />
-          <MacroBox label="FAT" value={dayTotals.fat_g} color={colors.fat} />
+          <MacroBox label={t('macro.protein')} value={dayTotals.protein_g} color={colors.protein} />
+          <MacroBox label={t('macro.carbs')} value={dayTotals.carbs_g} color={colors.carbs} />
+          <MacroBox label={t('macro.fat')} value={dayTotals.fat_g} color={colors.fat} />
         </View>
       </Card>
       </Cell>
@@ -255,17 +259,17 @@ export default function NutritionScreen() {
       {today.length > 0 && (
         <Card style={{ paddingVertical: 6, paddingHorizontal: 16 }}>
           {today.map((m, i) => {
-            const t = totalsOf(m.items);
+            const tot = totalsOf(m.items);
             return (
               <View key={m.id} style={[styles.itemRow, i > 0 && styles.itemBorder]}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.itemName}>{m.dishName}</Text>
                   <View style={styles.row}>
-                    <Chip>{m.mealType}</Chip>
-                    <Num style={styles.muted}>{round(t.kcal)} kcal</Num>
+                    <Chip>{t(`meal.${m.mealType}` as TranslationKey)}</Chip>
+                    <Num style={styles.muted}>{formatNumber(locale, round(tot.kcal))} kcal</Num>
                   </View>
                 </View>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.dishName}`} onPress={() => deleteMeal(m.id)} style={styles.stepBtn}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('nutrition.removeMeal', { name: m.dishName })} onPress={() => deleteMeal(m.id)} style={styles.stepBtn}>
                   <Text style={styles.stepText}>×</Text>
                 </Pressable>
               </View>
@@ -301,7 +305,7 @@ const useStyles = createStyles((colors) => StyleSheet.create({
   kcal: { fontSize: 34, fontWeight: '800' },
   macroRow: { flexDirection: 'row', gap: 10 },
   macroBox: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
-  macroLabel: { fontSize: 11, fontWeight: '700' },
+  macroLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   macroValue: { fontSize: 18, fontWeight: '800' },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
   itemBorder: { borderTopWidth: 1, borderTopColor: colors.surface2 },

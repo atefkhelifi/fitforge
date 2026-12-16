@@ -1,4 +1,5 @@
 import { localDateKey, WeightEntry } from './body';
+import { Locale, translate } from './i18n';
 import type { LoggedMeal } from './meal';
 import type { FinishedWorkout } from './stats';
 import { computeTargets, Profile } from './targets';
@@ -22,7 +23,9 @@ export function buildExport(data: {
   meals: LoggedMeal[];
   weights: WeightEntry[];
   now: number;
+  locale?: Locale;
 }): DataExport {
+  const locale = data.locale ?? 'en';
   const iso = (t: number) => new Date(t).toISOString();
   return {
     app: 'FitForge',
@@ -35,10 +38,7 @@ export function buildExport(data: {
       .map((w) => ({ ...w, startedAt: iso(w.startedAt), endedAt: iso(w.endedAt) })),
     meals: [...data.meals].sort((a, b) => a.eatenAt - b.eatenAt).map((m) => ({ ...m, eatenAt: iso(m.eatenAt) })),
     weights: [...data.weights].sort((a, b) => a.date.localeCompare(b.date)),
-    notes: [
-      'Progress photos are stored in your account, not on this device, and are not part of this file.',
-      'All weights are in kilograms and heights in centimetres, whichever units the app displays.',
-    ],
+    notes: [translate(locale, 'export.notesPhotos'), translate(locale, 'export.notesUnits')],
   };
 }
 

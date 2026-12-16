@@ -7,26 +7,30 @@ import { Card, Cell, Chip, Grid, Label, Num, PrimaryButton } from '@/components/
 import { exerciseInfo } from '@/data/exercise-catalog';
 import { Program } from '@/data/programs';
 import { useProgramDraft } from '@/features/programs/draft';
+import { useLocale, useT } from '@/features/i18n/store';
 import { useAllPrograms } from '@/features/programs/store';
 import { useUnits } from '@/features/units/store';
 import { useWorkout } from '@/features/workout/store';
 import { EDITOR_PATH, href, LIBRARY_PATH } from '@/lib/nav';
+import { formatNumber, translateKnownName, TranslationKey } from '@/lib/i18n';
 import { duplicateProgram, emptyProgram } from '@/lib/program-draft';
 import { toDisplayWeight, weightUnit } from '@/lib/units';
 import { radius } from '@/theme/tokens';
 import { createStyles, useColors } from '@/theme/use-theme';
 
-const syncLabel = {
-  pending: 'Saving…',
-  saved: 'Saved to your account',
-  'not-signed-in': 'Not saved. Sign in from Profile to keep your history.',
-  error: 'Could not save this workout. Check your connection.',
-} as const;
+const syncLabelKey = {
+  pending: 'train.syncSaving',
+  saved: 'train.syncSaved',
+  'not-signed-in': 'train.syncNotSignedIn',
+  error: 'train.syncError',
+} as const satisfies Record<string, TranslationKey>;
 
 /** A copy the editor can change freely without touching the stored program. */
 const cloneProgram = (p: Program): Program => ({ ...p, days: p.days.map((d) => ({ ...d, slots: d.slots.map((s) => ({ ...s })) })) });
 
 export default function TrainScreen() {
+  const t = useT();
+  const locale = useLocale();
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
@@ -58,18 +62,18 @@ export default function TrainScreen() {
       <Card style={{ gap: 12, flexGrow: 1 }}>
         <View style={styles.programHead}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.programName}>{p.name}</Text>
+            <Text style={styles.programName}>{translateKnownName(locale, p.name)}</Text>
             <Text style={styles.muted}>
-              {p.days.length} day{p.days.length === 1 ? '' : 's'} / week
+              {t('train.daysPerWeek', { count: p.days.length })}
             </Text>
           </View>
-          <Chip>{p.goal}</Chip>
+          <Chip>{translateKnownName(locale, p.goal)}</Chip>
         </View>
         {p.days.map((d) => (
           <Pressable
             key={d.id}
             accessibilityRole="button"
-            accessibilityLabel={`Start ${d.name}`}
+            accessibilityLabel={t('train.startDay', { name: translateKnownName(locale, d.name) })}
             onPress={() => open(d.id)}
             style={({ pressed }) => [styles.day, pressed && { opacity: 0.8 }]}>
             <View style={styles.thumbs}>
@@ -78,16 +82,16 @@ export default function TrainScreen() {
               ))}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.dayTitle}>{d.name}</Text>
+              <Text style={styles.dayTitle}>{translateKnownName(locale, d.name)}</Text>
               <Text style={styles.muted} numberOfLines={1}>
                 {d.slots.map((s) => exerciseInfo(s.exerciseId).name).join(' · ')}
               </Text>
             </View>
-            <Text style={styles.go}>Start</Text>
+            <Text style={styles.go}>{t('train.start')}</Text>
           </Pressable>
         ))}
         <Pressable accessibilityRole="button" onPress={() => edit(p, !!p.custom)} style={styles.editBtn}>
-          <Text style={styles.editText}>{p.custom ? 'Edit program' : 'Copy and edit'}</Text>
+          <Text style={styles.editText}>{p.custom ? t('train.editProgram') : t('train.copyEdit')}</Text>
         </Pressable>
       </Card>
     </Cell>
@@ -95,43 +99,43 @@ export default function TrainScreen() {
 
   return (
     <Screen wide>
-      <Text style={styles.title}>Train</Text>
+      <Text style={styles.title}>{t('nav.train')}</Text>
 
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={() => router.push(href(LIBRARY_PATH))} style={[styles.action, { backgroundColor: colors.surface }]}>
-          <Text style={styles.actionText}>Exercise library</Text>
+          <Text style={styles.actionText}>{t('train.library')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={create} style={[styles.action, { backgroundColor: colors.primary }]}>
-          <Text style={[styles.actionText, { color: colors.onPrimary }]}>+ New program</Text>
+          <Text style={[styles.actionText, { color: colors.onPrimary }]}>{t('train.newProgram')}</Text>
         </Pressable>
       </View>
 
       {session && (
         <Card style={{ gap: 12 }}>
-          <Label>IN PROGRESS</Label>
-          <Text style={styles.dayName}>{session.dayName}</Text>
-          <PrimaryButton title="Resume workout" onPress={() => router.push('/train/session')} />
+          <Label>{t('train.inProgress')}</Label>
+          <Text style={styles.dayName}>{translateKnownName(locale, session.dayName)}</Text>
+          <PrimaryButton title={t('home.resume')} onPress={() => router.push('/train/session')} />
         </Card>
       )}
 
       {lastSummary && !session && (
         <Card style={{ gap: 10 }}>
-          <Label>LAST WORKOUT</Label>
-          <Text style={styles.dayName}>{lastSummary.dayName}</Text>
+          <Label>{t('train.lastWorkout')}</Label>
+          <Text style={styles.dayName}>{translateKnownName(locale, lastSummary.dayName)}</Text>
           <View style={styles.stats}>
-            <Stat value={String(lastSummary.minutes)} unit="min" />
-            <Stat value={String(lastSummary.sets)} unit="sets" />
-            <Stat value={Math.round(toDisplayWeight(lastSummary.volumeKg, units)).toLocaleString('en-US')} unit={`${weightUnit(units)} lifted`} />
+            <Stat value={String(lastSummary.minutes)} unit={t('train.min')} />
+            <Stat value={String(lastSummary.sets)} unit={t('train.sets')} />
+            <Stat value={formatNumber(locale, Math.round(toDisplayWeight(lastSummary.volumeKg, units)))} unit={t('train.lifted', { unit: weightUnit(units) })} />
           </View>
-          <Text style={styles.muted}>{syncLabel[lastSummary.sync]}</Text>
+          <Text style={styles.muted}>{t(syncLabelKey[lastSummary.sync])}</Text>
         </Card>
       )}
 
       {mine.length > 0 && (
         <>
-          <Text style={styles.section}>My programs</Text>
+          <Text style={styles.section}>{t('train.myPrograms')}</Text>
           <Grid>{mine.map(renderProgram)}</Grid>
-          <Text style={styles.section}>Ready-made programs</Text>
+          <Text style={styles.section}>{t('train.readyMade')}</Text>
         </>
       )}
       <Grid>{templates.map(renderProgram)}</Grid>

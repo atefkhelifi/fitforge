@@ -1,6 +1,8 @@
 import { canonicalId } from '@/data/exercise-catalog';
 import { Program, ProgramDay, Slot, slot } from '@/data/programs';
 
+import { Locale, translate } from './i18n';
+
 // Pure helpers for building and editing a program. Every function returns a new program and never mutates its input.
 
 export const LIMITS = {
@@ -91,14 +93,17 @@ export function moveSlot(p: Program, di: number, si: number, direction: -1 | 1):
 }
 
 /** Problems that stop a program being saved. Empty when it is fine. */
-export function validateProgram(p: Program): string[] {
+export function validateProgram(p: Program, locale: Locale = 'en'): string[] {
   const errors: string[] = [];
-  if (!p.name.trim()) errors.push('Give the program a name.');
-  if (p.name.trim().length > LIMITS.nameLength) errors.push(`The name must be at most ${LIMITS.nameLength} characters.`);
-  if (p.days.length === 0) errors.push('Add at least one day.');
+  if (!p.name.trim()) errors.push(translate(locale, 'validate.nameRequired'));
+  if (p.name.trim().length > LIMITS.nameLength) errors.push(translate(locale, 'validate.nameTooLong', { max: LIMITS.nameLength }));
+  if (p.days.length === 0) errors.push(translate(locale, 'validate.dayRequired'));
   p.days.forEach((d, i) => {
-    if (!d.name.trim()) errors.push(`Name day ${i + 1}.`);
-    if (d.slots.length === 0) errors.push(`${d.name.trim() || `Day ${i + 1}`} needs at least one exercise.`);
+    if (!d.name.trim()) errors.push(translate(locale, 'validate.dayName', { n: i + 1 }));
+    if (d.slots.length === 0) {
+      const day = d.name.trim() || translate(locale, 'validate.dayFallback', { n: i + 1 });
+      errors.push(translate(locale, 'validate.needsExercise', { day }));
+    }
   });
   return errors;
 }

@@ -29,6 +29,7 @@ Cross-platform fitness app (mobile + desktop + web) that gives you:
 - **Backend:** Supabase (Postgres, Auth, Storage, Edge Functions)
 - **AI:** Google Gemini free tier (vision) called from a Supabase Edge Function — the API key never ships in the app (other vision models can be swapped in, see docs/03)
 - **State/data:** Zustand stores persisted on the device (AsyncStorage), merged with Supabase on sign-in
+- **Languages:** English, French and Arabic (RTL) from the language pill at the end of the tab bar/sidebar — typed dictionaries in `apps/mobile-web/src/lib/i18n/`, choice persisted on the device. Exercise names/instructions from the exercise dataset stay in English.
 
 One codebase → three targets. See architecture doc for why.
 

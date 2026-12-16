@@ -1,6 +1,7 @@
 import { Platform, Share } from 'react-native';
 
 import { useBody } from '@/features/body/store';
+import { getLocale, translateCurrent } from '@/features/i18n/store';
 import { useHistory } from '@/features/history/store';
 import { useMeals } from '@/features/nutrition/store';
 import { useProfile } from '@/features/profile/store';
@@ -17,6 +18,7 @@ export async function exportData(): Promise<void> {
       meals: useMeals.getState().meals,
       weights: useBody.getState().entries,
       now,
+      locale: getLocale(),
     }),
     null,
     2,
@@ -46,13 +48,13 @@ export function clearLocalData(): void {
 
 /** Deletes the account and all synced data on the server (including photos), then clears this device. */
 export async function deleteAccount(): Promise<void> {
-  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!supabase) throw new Error(translateCurrent('privacy.supabaseNotConfigured'));
   const { data: auth } = await supabase.auth.getSession();
-  if (!auth.session) throw new Error('Sign in first to delete your account.');
+  if (!auth.session) throw new Error(translateCurrent('privacy.signInFirst'));
 
   const { error } = await supabase.functions.invoke('delete-account');
   if (error) {
-    let message = 'Could not delete the account. Try again.';
+    let message = translateCurrent('privacy.deleteFailed');
     const response = (error as { context?: unknown }).context;
     if (response instanceof Response) {
       try {
